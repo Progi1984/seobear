@@ -1,68 +1,53 @@
 import { test, expect } from '@playwright/test';
-import { APIRequestContext } from 'playwright';
-import { checkWwwRedirect } from '../../src/commands/doctorWww';
+import { checkWwwRedirect, type WwwPreference } from '../../src/commands/doctorWww';
+import { HttpClient } from '../../src/http/client';
+import { fakeFetch } from '../helpers/server';
 
-function mockContext(finalUrl: string, status: number): APIRequestContext {
-  return {
-    get: async () => ({ url: () => finalUrl, status: () => status }),
-    dispose: async () => {},
-  } as unknown as APIRequestContext;
-}
+const check = (domain: string, routes: Parameters<typeof fakeFetch>[0], prefer?: WwwPreference) =>
+  checkWwwRedirect(domain, prefer, new HttpClient({ fetchImpl: fakeFetch(routes), retries: 0 }));
+
+const toWww = { 'http://example.com/': { location: 'http://www.example.com/' }, 'http://www.example.com/': {} };
+const toApex = { 'http://www.example.com/': { location: 'http://example.com/' }, 'http://example.com/': {} };
 
 test.describe('checkWwwRedirect', () => {
-  test('returns success when non-www redirects to www', async () => {
-    const result = await checkWwwRedirect('example.com', () =>
-      Promise.resolve(mockContext('https://www.example.com', 200)),
-    );
+  test('accepts either host as canonical by default', async () => {
+    expect((await check('example.com', toWww)).success).toBe(true);
+    expect((await check('example.com', toApex)).success).toBe(true);
+  });
 
+  test('accepts www.<domain> as input', async () => {
+    expect((await check('www.example.com', toWww)).success).toBe(true);
+  });
+
+  test('enforces the preferred host', async () => {
+    expect((await check('example.com', toWww, 'www')).success).toBe(true);
+    expect((await check('example.com', toApex, 'www')).success).toBe(false);
+    expect((await check('example.com', toApex, 'apex')).success).toBe(true);
+    expect((await check('example.com', toWww, 'apex')).success).toBe(false);
+  });
+
+  test('fails when both hosts serve the site', async () => {
+    const result = await check('example.com', { 'http://example.com/': {}, 'http://www.example.com/': {} });
+    expect(result.success).toBe(false);
+    expect(result.message).toContain('both served');
+  });
+
+  test('accepts a host without www counterpart', async () => {
+    const result = await check('blog.example.com', { 'http://blog.example.com/': {} });
     expect(result.success).toBe(true);
-    expect(result.finalUrl).toBe('https://www.example.com');
-    expect(result.status).toBe(200);
+    expect(result.message).toContain('www.blog.example.com does not resolve');
   });
 
-  test('returns failure when non-www does not redirect to www', async () => {
-    const result = await checkWwwRedirect('example.com', () =>
-      Promise.resolve(mockContext('https://example.com', 200)),
-    );
-
-    expect(result.success).toBe(false);
-    expect(result.finalUrl).toBe('https://example.com');
+  test('fails when redirected to another domain', async () => {
+    const routes = {
+      'http://example.com/': { location: 'https://www.other.com/' },
+      'http://www.example.com/': { location: 'https://www.other.com/' },
+      'https://www.other.com/': {},
+    };
+    expect((await check('example.com', routes)).success).toBe(false);
   });
 
-  test('returns failure when redirected to a different domain', async () => {
-    const result = await checkWwwRedirect('example.com', () =>
-      Promise.resolve(mockContext('https://www.other.com', 200)),
-    );
-
-    expect(result.success).toBe(false);
-  });
-
-  test('makes the request to the http:// URL of the domain', async () => {
-    let requestedUrl = '';
-    const ctx = {
-      get: async (url: string) => {
-        requestedUrl = url;
-        return { url: () => 'https://www.example.com', status: () => 200 };
-      },
-      dispose: async () => {},
-    } as unknown as APIRequestContext;
-
-    await checkWwwRedirect('example.com', () => Promise.resolve(ctx));
-
-    expect(requestedUrl).toBe('http://example.com');
-  });
-
-  test('disposes the context even when the request throws', async () => {
-    let disposeCalled = false;
-    const ctx = {
-      get: async () => { throw new Error('Network error'); },
-      dispose: async () => { disposeCalled = true; },
-    } as unknown as APIRequestContext;
-
-    await expect(
-      checkWwwRedirect('example.com', () => Promise.resolve(ctx)),
-    ).rejects.toThrow('Network error');
-
-    expect(disposeCalled).toBe(true);
+  test('throws when no host exists', async () => {
+    await expect(check('example.com', {})).rejects.toThrow('Host not found');
   });
 });

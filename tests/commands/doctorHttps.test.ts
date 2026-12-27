@@ -1,60 +1,61 @@
 import { test, expect } from '@playwright/test';
-import { APIRequestContext } from 'playwright';
 import { checkHttpsRedirect } from '../../src/commands/doctorHttps';
+import { HttpClient } from '../../src/http/client';
+import { fakeFetch } from '../helpers/server';
 
-function mockContext(finalUrl: string, status: number): APIRequestContext {
-  return {
-    get: async () => ({ url: () => finalUrl, status: () => status }),
-    dispose: async () => {},
-  } as unknown as APIRequestContext;
-}
+const check = (domain: string, routes: Parameters<typeof fakeFetch>[0]) =>
+  checkHttpsRedirect(domain, new HttpClient({ fetchImpl: fakeFetch(routes), retries: 0 }));
 
 test.describe('checkHttpsRedirect', () => {
-  test('returns success when HTTP redirects to HTTPS', async () => {
-    const result = await checkHttpsRedirect('example.com', () =>
-      Promise.resolve(mockContext('https://example.com', 200)),
-    );
-
-    expect(result.success).toBe(true);
-    expect(result.finalUrl).toBe('https://example.com');
-    expect(result.status).toBe(200);
+  test('succeeds when HTTP redirects to HTTPS', async () => {
+    const routes = { 'http://example.com/': { location: 'https://example.com/' }, 'https://example.com/': {} };
+    expect(await check('example.com', routes)).toMatchObject({
+      success: true,
+      finalUrl: 'https://example.com/',
+      status: 200,
+    });
   });
 
-  test('returns failure when HTTP does not redirect to HTTPS', async () => {
-    const result = await checkHttpsRedirect('example.com', () =>
-      Promise.resolve(mockContext('http://example.com', 200)),
-    );
+  test('always starts from the http:// version, even with a full URL', async () => {
+    const routes = { 'http://example.com/a': { location: 'https://example.com/a' }, 'https://example.com/a': {} };
+    expect((await check('https://example.com/a', routes)).success).toBe(true);
+  });
 
+  test('accepts a redirect that also adds www', async () => {
+    const routes = { 'http://example.com/': { location: 'https://www.example.com/' }, 'https://www.example.com/': {} };
+    expect((await check('example.com', routes)).success).toBe(true);
+  });
+
+  test('fails without redirect', async () => {
+    expect((await check('example.com', { 'http://example.com/': {} })).success).toBe(false);
+  });
+
+  test('fails when the HTTPS page is broken', async () => {
+    const routes = {
+      'http://example.com/': { location: 'https://example.com/' },
+      'https://example.com/': { status: 404 },
+    };
+    const result = await check('example.com', routes);
     expect(result.success).toBe(false);
-    expect(result.finalUrl).toBe('http://example.com');
+    expect(result.message).toContain('404');
   });
 
-  test('makes the request to the http:// URL of the domain', async () => {
-    let requestedUrl = '';
-    const ctx = {
-      get: async (url: string) => {
-        requestedUrl = url;
-        return { url: () => 'https://example.com', status: () => 200 };
-      },
-      dispose: async () => {},
-    } as unknown as APIRequestContext;
-
-    await checkHttpsRedirect('example.com', () => Promise.resolve(ctx));
-
-    expect(requestedUrl).toBe('http://example.com');
+  test('fails when redirected to another domain', async () => {
+    const routes = { 'http://example.com/': { location: 'https://other.com/' }, 'https://other.com/': {} };
+    const result = await check('example.com', routes);
+    expect(result.success).toBe(false);
+    expect(result.message).toContain('another domain');
   });
 
-  test('disposes the context even when the request throws', async () => {
-    let disposeCalled = false;
-    const ctx = {
-      get: async () => { throw new Error('Network error'); },
-      dispose: async () => { disposeCalled = true; },
-    } as unknown as APIRequestContext;
+  test('fails on an invalid certificate', async () => {
+    const routes = {
+      'http://example.com/': { location: 'https://example.com/' },
+      'https://example.com/': { error: 'CERT_HAS_EXPIRED' },
+    };
+    expect((await check('example.com', routes)).success).toBe(false);
+  });
 
-    await expect(
-      checkHttpsRedirect('example.com', () => Promise.resolve(ctx)),
-    ).rejects.toThrow('Network error');
-
-    expect(disposeCalled).toBe(true);
+  test('throws when the host does not exist', async () => {
+    await expect(check('example.com', {})).rejects.toThrow('Host not found');
   });
 });

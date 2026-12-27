@@ -1,7 +1,15 @@
-const GREEN = '\x1b[32m';
-const RED = '\x1b[31m';
-const RESET = '\x1b[0m';
+const CODES = { green: 32, red: 31, yellow: 33, cyan: 36, dim: 2, bold: 1 } as const;
+export type Color = keyof typeof CODES;
 
-export const ok = (msg: string) => console.log(`${GREEN}[OK]${RESET} ${msg}`);
-export const ko = (msg: string) => console.error(`${RED}[KO]${RESET} ${msg}`);
-export const err = (msg: string) => console.error(`${RED}[ERROR]${RESET} ${msg}`);
+function useColor(stream: NodeJS.WriteStream): boolean {
+  if (process.env.NO_COLOR) return false;
+  if (process.env.FORCE_COLOR) return process.env.FORCE_COLOR !== '0';
+  return Boolean(stream.isTTY);
+}
+
+export const paint = (color: Color, text: string, stream: NodeJS.WriteStream = process.stdout) =>
+  useColor(stream) ? `\x1b[${CODES[color]}m${text}\x1b[0m` : text;
+
+export const ok = (msg: string) => console.log(`${paint('green', '[OK]')} ${msg}`);
+export const ko = (msg: string) => console.error(`${paint('red', '[KO]', process.stderr)} ${msg}`);
+export const err = (msg: string) => console.error(`${paint('red', '[ERROR]', process.stderr)} ${msg}`);
