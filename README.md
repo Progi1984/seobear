@@ -197,6 +197,19 @@ seobear ai:sources answers.json --check
 
 `--check` reads the cited pages (50 at most, see `--max-pages`) to see whether they name your brand. robots.txt is respected. Pages that refuse robots or need JavaScript are shown as unknown.
 
+To follow visibility over time, keep each run in a file:
+
+```sh
+seobear ai:visibility example.com --file questions.txt --brand Example --assistant perplexity:low --runs 5 --history ai.jsonl
+seobear ai:trend ai.jsonl
+```
+
+- `--runs 5` asks each question five times, as answers vary. Each one is billed.
+- `--history` adds the results to the file, without the questions nor the answers, and reports `ai-visibility-drop` when the brand is mentioned or cited clearly less often than in the five previous runs. In CI, keep this file between runs.
+- `ai:trend` shows all the runs. It asks nothing.
+
+Each question is only compared with itself: you can add or remove some. Another model is another assistant, with its own history. Chance alone raises an alert in about 5% of runs at most. Below 10 answers per assistant, nothing is concluded; with 20, only large drops are seen.
+
 ## Paid data (optional)
 
 No free source gives search volumes, or the traffic and full backlinks of other sites. These commands use [DataForSEO](https://dataforseo.com), billed per request without subscription. Set `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`; the cost of each run is in the report.
@@ -330,7 +343,7 @@ Jenkins and others also read the `junit` format.
 | Rank Tracker | `rank` | Free, or paid for live results |
 | Volume, difficulty, any site's traffic and backlinks, competitors | `paid:*` | Paid per request |
 | Content Explorer | `paid:mentions` | Paid per request |
-| Brand Radar | `ai:visibility`, `ai:sources` | Paid per request |
+| Brand Radar | `ai:visibility`, `ai:sources`, `ai:trend` | Paid per request |
 | Web Analytics, Social Media Manager, GBP Monitor, Content Kit | Not covered | |
 
 ## Configuration

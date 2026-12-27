@@ -2,6 +2,7 @@ import { InvalidArgumentError, Option, type Command } from 'commander';
 import { aiVisibility, createAssistant } from '../api/aiVisibility';
 import { contentMentions, DataForSeo, keywordMetrics, MAX_DEPTH, organicCompetitors, organicKeywords, paidBacklinks } from '../api/dataForSeo';
 import { SearchConsole } from '../api/searchConsole';
+import { aiTrend, checkHistory, recordRuns } from '../commands/aiHistory';
 import { aiSources } from '../commands/aiSources';
 import { searchConsoleRanks, serpRanks, trackRanks } from '../commands/rank';
 import { readReport } from '../core/baseline';
@@ -84,13 +85,21 @@ export function registerTrackingCommands(program: Command): void {
       .requiredOption('--brand <name>', 'name to look for in the answers')
       .requiredOption('--assistant <provider:model>', 'openai:<model>, anthropic:<model> or perplexity:<effort> (repeatable)', collect)
       .option('--competitor <name>', 'competitor to look for (repeatable)', collect)
-      .option('--file <file>', 'prompts, one per line'),
-  ).action((site: string, prompts: string[], o: ReportOptions & { brand: string; assistant: string[]; competitor?: string[]; file?: string }) =>
+      .option('--file <file>', 'prompts, one per line')
+      .option('--runs <n>', 'ask each question several times, as answers vary; each one is billed', positiveInt, 1)
+      .option('--history <file>', 'JSON Lines file where results are kept, to report real drops'),
+  ).action((site: string, prompts: string[], o: ReportOptions & { brand: string; assistant: string[]; competitor?: string[]; file?: string; runs: number; history?: string }) =>
     runReport(o, async (config) => {
       const all = [...prompts, ...(o.file ? readList(o.file) : [])];
       if (!all.length) throw new UsageError('No prompt: give some as arguments, or use --file');
-      return aiVisibility(o.assistant.map((spec) => createAssistant(spec)), all, { brand: o.brand, site, competitors: o.competitor ?? [] }, config);
+      if (o.history) checkHistory(o.history);
+      const options = { brand: o.brand, site, competitors: o.competitor ?? [], runs: o.runs };
+      const report = await aiVisibility(o.assistant.map((spec) => createAssistant(spec)), all, options, config);
+      return o.history ? recordRuns(report, o.history, config) : report;
     }));
+
+  withReportOptions(program.command('ai:trend <history>').description('Visibility in AI assistants over time, telling real changes from chance'))
+    .action((file: string, o: ReportOptions) => runReport(o, async (config) => aiTrend(file, config)));
 
   withReportOptions(
     program
