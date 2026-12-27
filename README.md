@@ -18,7 +18,22 @@ node dist/index.js --help
 | `doctor:https <domain>` | HTTP must redirect to a working HTTPS page of the same site |
 | `doctor:www <domain>` | www and non-www must end on a single host (`--prefer www\|apex\|any`) |
 | `audit <urls...>` | Audits pages: indexing, content, links, images, structured data, hreflang, performance, security |
+| `crawl <url>` | Crawls a site and audits every page, plus broken links, redirects, orphans, duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
 | `rules` | Lists every rule (`--json` for tools) |
+
+### Crawling
+
+```sh
+seobear crawl https://example.com --max-pages 2000 --exclude '*/search*'
+```
+
+- The crawl starts from the links, then visits the sitemap URLs that no page links to.
+- robots.txt and `Crawl-delay` are respected (user agent `seobear`), for pages, redirects and files, unless `--ignore-robots`. When robots.txt answers with a server error, the crawl stops: robots must then stay away.
+- With `--max-depth`, the pages of the sitemap are read but their links are not followed.
+- Pages that answer 401, 403 or 429 only refuse robots: they are counted in the report, not reported as broken.
+- External links and images, scripts and stylesheets are checked; disable with `--no-external` and `--no-resources`.
+- The JSON report lists every page with its depth, incoming links and internal PageRank.
+- The health score is the share of internal URLs without error.
 
 ## Reports
 
@@ -40,13 +55,14 @@ Formats: `console`, `json`, `junit`, `sarif`, `markdown`, `html`, `csv`.
   "rules": { "csp": "off", "image-alt": "error" },
   "thresholds": { "titleMax": 70, "minWords": 150 },
   "ignore": [{ "rule": "noindex", "url": "https://example.com/account/*" }],
-  "headers": { "Authorization": "Bearer ${PREVIEW_TOKEN}" }
+  "headers": { "Authorization": "Bearer ${PREVIEW_TOKEN}" },
+  "crawl": { "maxPages": 1000, "exclude": ["*/search*"] }
 }
 ```
 
 `${NAME}` in headers is read from the environment. Headers and `--auth` are only sent to the audited host, and only over HTTPS unless you type the address with `http://`.
 
-Thresholds: `titleMin`, `titleMax`, `descriptionMin`, `descriptionMax`, `minWords`, `slowResponseMs`, `maxHtmlKb`, `maxUrlLength`, `maxRedirects`.
+Thresholds: `titleMin`, `titleMax`, `descriptionMin`, `descriptionMax`, `minWords`, `slowResponseMs`, `maxHtmlKb`, `maxUrlLength`, `maxRedirects`, `maxDepth`, `maxImageKb`.
 
 ## Exit codes
 

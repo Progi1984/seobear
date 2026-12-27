@@ -1,0 +1,277 @@
+import { matchesPattern } from '../core/config';
+import { HttpError, type HttpClient } from '../http/client';
+import { parsePage, type Page } from '../page/parse';
+import { forEachLimit, pacer } from './pool';
+import { crawlDelay, isAllowed, parseRobots, type Robots } from './robots';
+import { readSitemaps, type SitemapResult } from './sitemap';
+
+export const ROBOTS_AGENT = 'seobear';
+const MAX_CRAWL_DELAY_MS = 10_000;
+
+export interface CrawlOptions {
+  maxPages: number;
+  maxDepth?: number;
+  concurrency: number;
+  delayMs: number;
+  include: string[];
+  exclude: string[];
+  ignoreRobots: boolean;
+  checkExternal: boolean;
+  checkResources: boolean;
+}
+
+export const DEFAULT_CRAWL_OPTIONS: CrawlOptions = {
+  maxPages: 500,
+  concurrency: 5,
+  delayMs: 0,
+  include: [],
+  exclude: [],
+  ignoreRobots: false,
+  checkExternal: true,
+  checkResources: true,
+};
+
+/** Outcome of a requested URL. Several URLs may lead to the same page. */
+export interface Visit {
+  finalUrl: string;
+  status?: number;
+  error?: string;
+  redirected: boolean;
+  /** Redirect to a URL that must not be crawled: the page behind it is unknown. */
+  skipped?: boolean;
+}
+
+export interface Checked {
+  /** After redirects. */
+  finalUrl?: string;
+  status?: number;
+  error?: string;
+  bytes?: number;
+}
+
+export interface Site {
+  /** URL of the first page, after redirects. */
+  startUrl: string;
+  origin: string;
+  /** Internal pages by final URL. */
+  pages: Map<string, Page>;
+  visits: Map<string, Visit>;
+  /** Clicks from the start page. Pages only found in the sitemap have none. */
+  depth: Map<string, number>;
+  /** Final URL of the target -> URLs of the pages linking to it. */
+  inlinks: Map<string, Set<string>>;
+  blocked: Set<string>;
+  robots: Robots;
+  robotsStatus?: number;
+  sitemap: SitemapResult;
+  external: Map<string, Checked>;
+  resources: Map<string, Checked>;
+  /** Canonical and hreflang URLs that the crawl did not meet. */
+  targets: Map<string, Checked>;
+  llmsTxt: boolean;
+  /** Status of a page that cannot exist; anything but 404/410 hides broken links. */
+  notFoundStatus?: number;
+  /** Part of the site was left out (page limit, depth, include, exclude): absence of a link or page proves nothing. */
+  truncated: boolean;
+}
+
+/** `follow` tells which redirects may be followed. */
+export type PageLoader = (url: string, follow?: (url: string) => boolean) => Promise<Page>;
+
+export interface CrawlDependencies {
+  client: HttpClient;
+  loadPage?: PageLoader;
+  onProgress?: (done: number, queued: number) => void;
+}
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+interface CheckOptions {
+  /** Called before each request. */
+  pace?: () => Promise<void>;
+  follow?: (url: string) => boolean;
+}
+
+async function checkUrl(client: HttpClient, url: string, { pace, follow }: CheckOptions = {}): Promise<Checked> {
+  const request = async (method: string) => {
+    await pace?.();
+    return client.request(url, { method, follow });
+  };
+  // Many servers do not implement HEAD properly: some cut the connection.
+  const head = async () => {
+    try {
+      const response = await request('HEAD');
+      return response.status < 400 ? response : undefined;
+    } catch (error) {
+      if (error instanceof HttpError && ['dns', 'tls', 'redirect'].includes(error.kind)) throw error;
+      return undefined;
+    }
+  };
+  try {
+    const response = (await head()) ?? (await request('GET'));
+    const length = Number(response.headers['content-length']);
+    return { finalUrl: response.refusedRedirect ?? response.url, status: response.status, bytes: length > 0 ? length : undefined };
+  } catch (error) {
+    return { error: message(error) };
+  }
+}
+
+export async function crawl(start: string, options: CrawlOptions, dependencies: CrawlDependencies): Promise<Site> {
+  const { client, onProgress } = dependencies;
+  const loadPage = dependencies.loadPage ?? (async (url, follow) => parsePage(await client.request(url, { follow })));
+
+  // The first page decides which host is crawled (example.com may redirect to www.example.com).
+  const first = await loadPage(start);
+  const { origin, host } = new URL(first.url);
+  const isInternal = (url: string) => new URL(url).host === host;
+
+  const optional = async (path: string) => {
+    try {
+      return await client.request(origin + path);
+    } catch (error) {
+      if (error instanceof HttpError) return undefined;
+      throw error;
+    }
+  };
+  const [robotsFile, llms, missing] = await Promise.all([
+    optional('/robots.txt'),
+    optional('/llms.txt'),
+    optional('/seobear-this-page-does-not-exist'),
+  ]);
+  const robotsStatus = robotsFile?.status;
+  if (!options.ignoreRobots && (robotsStatus === undefined || robotsStatus === 429 || robotsStatus >= 500)) {
+    const problem = robotsStatus ? `answers ${robotsStatus}` : 'is unreachable';
+    throw new Error(`${origin}/robots.txt ${problem}: robots must not crawl the site meanwhile (--ignore-robots to do it on your own site)`);
+  }
+  const robots = parseRobots(robotsFile?.status === 200 ? robotsFile.body.toString('utf8') : '');
+
+  const site: Site = {
+    startUrl: first.url,
+    origin,
+    pages: new Map(),
+    visits: new Map(),
+    depth: new Map(),
+    inlinks: new Map(),
+    blocked: new Set(),
+    robots,
+    robotsStatus,
+    sitemap: await readSitemaps(client, robots.sitemaps, origin),
+    external: new Map(),
+    resources: new Map(),
+    targets: new Map(),
+    llmsTxt: llms?.status === 200 && !/html/i.test(llms.headers['content-type'] ?? ''),
+    notFoundStatus: missing?.status,
+    truncated: options.include.length > 0 || options.exclude.length > 0,
+  };
+
+  const delayMs = options.ignoreRobots
+    ? options.delayMs
+    : Math.max(options.delayMs, Math.min((crawlDelay(robots, ROBOTS_AGENT) ?? 0) * 1000, MAX_CRAWL_DELAY_MS));
+
+  const inScope = (url: string) =>
+    isInternal(url) &&
+    (!options.include.length || options.include.some((p) => matchesPattern(p, url))) &&
+    !options.exclude.some((p) => matchesPattern(p, url));
+
+  const pace = pacer(delayMs);
+  const isPermitted = (url: string) => options.ignoreRobots || isAllowed(robots, ROBOTS_AGENT, url);
+  /** Redirects must not lead where links may not. */
+  const follow = (url: string) => !isInternal(url) || (inScope(url) && isPermitted(url));
+  /** Links of error pages prove nothing, and a relative one could be followed for ever. */
+  const hasLinks = (page: Page) => page.status >= 200 && page.status < 300;
+
+  const queued = new Set<string>([start, first.url]);
+  let budget = options.maxPages - 1;
+
+  /** Keeps the URLs worth visiting, within the page budget. */
+  const select = (urls: Iterable<string>): string[] => {
+    const selected: string[] = [];
+    for (const url of urls) {
+      if (queued.has(url) || !inScope(url)) continue;
+      queued.add(url);
+      if (!isPermitted(url)) {
+        site.blocked.add(url);
+      } else if (budget > 0) {
+        budget--;
+        selected.push(url);
+      } else {
+        site.truncated = true;
+      }
+    }
+    return selected;
+  };
+
+  /** Stores a page; returns true when it had not been reached through another URL. */
+  const record = (requested: string, page: Page, depth: number | undefined): boolean => {
+    if (page.refusedRedirect) {
+      if (!isPermitted(page.refusedRedirect)) site.blocked.add(page.refusedRedirect);
+      site.visits.set(requested, { finalUrl: page.refusedRedirect, status: page.status, redirected: true, skipped: true });
+      return false;
+    }
+    // Some sites set a cookie, then redirect to the same page.
+    const visit = { finalUrl: page.url, status: page.status, redirected: page.url !== requested };
+    site.visits.set(requested, visit);
+    if (!isInternal(page.url) || site.pages.has(page.url)) return false;
+    queued.add(page.url);
+    if (!site.visits.has(page.url)) site.visits.set(page.url, { ...visit, redirected: false });
+    site.pages.set(page.url, page);
+    if (depth !== undefined) site.depth.set(page.url, depth);
+    return true;
+  };
+
+  /** Breadth first, one level at a time, so that depth is the shortest click path. */
+  const explore = async (level: string[], startDepth: number | undefined) => {
+    for (let depth = startDepth; level.length; depth = depth === undefined ? undefined : depth + 1) {
+      const found = new Set<string>();
+      await forEachLimit(level, options.concurrency, async (url) => {
+        try {
+          await pace();
+          const page = await loadPage(url, follow);
+          if (record(url, page, depth) && hasLinks(page)) for (const link of page.links) found.add(link.url);
+        } catch (error) {
+          site.visits.set(url, { finalUrl: url, error: message(error), redirected: false });
+        }
+        onProgress?.(site.visits.size, queued.size);
+      });
+      // The depth of pages found in the sitemap is unknown: with a limit, their links are not followed.
+      if (options.maxDepth !== undefined && (depth === undefined || depth >= options.maxDepth)) return;
+      level = select(found);
+    }
+  };
+
+  record(start, first, 0);
+  if (options.maxDepth !== 0 && hasLinks(first)) await explore(select(first.links.map((l) => l.url)), 1);
+  await explore(select(site.sitemap.urls), undefined);
+
+  const pages = [...site.pages.values()];
+  const linking = pages.filter(hasLinks);
+  if (options.maxDepth !== undefined && linking.some((p) => p.links.some((l) => !queued.has(l.url) && inScope(l.url)))) {
+    site.truncated = true;
+  }
+  for (const page of linking) {
+    for (const { url } of page.links) {
+      if (!isInternal(url)) continue;
+      const target = site.visits.get(url)?.finalUrl ?? url;
+      if (target === page.url) continue;
+      if (!site.inlinks.has(target)) site.inlinks.set(target, new Set());
+      site.inlinks.get(target)!.add(page.url);
+    }
+  }
+
+  const check = async (urls: Iterable<string>, results: Map<string, Checked>) =>
+    forEachLimit(urls, options.concurrency, async (url) =>
+      void results.set(url, await checkUrl(client, url, isInternal(url) ? { pace, follow: (target) => !isInternal(target) || isPermitted(target) } : {})));
+  if (options.checkExternal) {
+    await check(new Set(pages.flatMap((p) => p.links.map((l) => l.url)).filter((u) => !isInternal(u))), site.external);
+  }
+  if (options.checkResources) {
+    const resources = pages.flatMap((p) => [...p.resources, ...p.images.map((i) => i.src)]);
+    await check(new Set(resources.filter((url) => url && (!isInternal(url) || isPermitted(url)))), site.resources);
+  }
+  // As many as pages at most: a site in sixty languages has thousands of alternates.
+  const declared = [...linking.flatMap((p) => p.canonical ?? []), ...linking.flatMap((p) => p.hreflangs.map((h) => h.url))];
+  const unknown = declared.filter((url) =>
+    url && !site.visits.has(url) && !site.external.has(url) && (isInternal(url) ? inScope(url) && isPermitted(url) : options.checkExternal));
+  await check([...new Set(unknown)].slice(0, options.maxPages), site.targets);
+  return site;
+}

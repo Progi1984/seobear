@@ -13,8 +13,22 @@ export const DEFAULT_THRESHOLDS = {
   maxHtmlKb: 500,
   maxUrlLength: 115,
   maxRedirects: 1,
+  maxDepth: 4,
+  maxImageKb: 300,
 };
 export type Thresholds = typeof DEFAULT_THRESHOLDS;
+
+/** Same options as the `crawl` command. */
+export interface CrawlConfig {
+  maxPages?: number;
+  maxDepth?: number;
+  concurrency?: number;
+  delay?: number;
+  include?: string[];
+  exclude?: string[];
+}
+const CRAWL_NUMBERS = ['maxPages', 'maxDepth', 'concurrency', 'delay'];
+const CRAWL_LISTS = ['include', 'exclude'];
 
 export interface Config {
   failOn: FailOn;
@@ -23,10 +37,11 @@ export interface Config {
   /** Findings to drop. `url` accepts `*` wildcards. */
   ignore: { rule?: string; url?: string }[];
   headers: Record<string, string>;
+  crawl: CrawlConfig;
 }
 
 const CONFIG_FILE = 'seobear.config.json';
-const KEYS = ['$schema', 'failOn', 'rules', 'thresholds', 'ignore', 'headers'];
+const KEYS = ['$schema', 'failOn', 'rules', 'thresholds', 'ignore', 'headers', 'crawl'];
 
 export const defaultConfig = (): Config => ({
   failOn: 'error',
@@ -34,6 +49,7 @@ export const defaultConfig = (): Config => ({
   thresholds: { ...DEFAULT_THRESHOLDS },
   ignore: [],
   headers: {},
+  crawl: {},
 });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -110,10 +126,33 @@ export function loadConfig(file: string | undefined, knownRules: ReadonlySet<str
       });
     }
   }
+  if (raw.crawl !== undefined) {
+    if (!isObject(raw.crawl)) return fail('crawl must be an object');
+    for (const [key, value] of Object.entries(raw.crawl)) {
+      if (CRAWL_NUMBERS.includes(key)) {
+        if (!Number.isInteger(value) || (value as number) < 0) return fail(`crawl.${key} must be a positive integer`);
+      } else if (CRAWL_LISTS.includes(key)) {
+        if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) return fail(`crawl.${key} must be a list of URL patterns`);
+      } else {
+        return fail(`unknown option "crawl.${key}"`);
+      }
+    }
+    config.crawl = raw.crawl;
+  }
   return config;
 }
 
+/** `*` matches anything; the rest is literal. */
 export function matchesPattern(pattern: string, value: string): boolean {
-  const source = pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
-  return new RegExp(`^${source}$`).test(value);
+  const parts = pattern.split('*');
+  if (parts.length === 1) return pattern === value;
+  const last = parts.pop()!;
+  if (!value.startsWith(parts[0])) return false;
+  let position = parts[0].length;
+  for (const part of parts.slice(1)) {
+    const index = value.indexOf(part, position);
+    if (index === -1) return false;
+    position = index + part.length;
+  }
+  return value.length - last.length >= position && value.endsWith(last);
 }
