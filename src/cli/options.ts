@@ -1,3 +1,4 @@
+import { scryptSync } from 'node:crypto';
 import { closeSync, existsSync, openSync, unlinkSync, writeFileSync } from 'node:fs';
 import { InvalidArgumentError, Option, type Command } from 'commander';
 import { Renderer } from '../browser/renderer';
@@ -9,6 +10,7 @@ import { shouldFail } from '../core/report';
 import type { FailOn, Report } from '../core/types';
 import { DEFAULT_CRAWL_OPTIONS, type CrawlOptions, type PageLoader } from '../crawl/crawler';
 import { HttpClient } from '../http/client';
+import { PageStore } from '../crawl/store';
 import { parsePage } from '../page/parse';
 import { FORMATS, render, type Format } from '../report/render';
 import { EXIT_FAILED } from '../utils/exitCodes';
@@ -73,6 +75,60 @@ export const withCrawlOptions = (command: Command) =>
     .option('--ignore-robots', 'crawl URLs blocked by robots.txt (your own site only)')
     .option('--no-external', 'do not check external links')
     .option('--no-resources', 'do not check images, scripts and stylesheets');
+
+export interface ResumeFlag {
+  resume?: string;
+}
+export const withResumeOption = (command: Command) =>
+  command.option('--resume <file>', 'save the crawl in this file as it goes, and continue from it after an interruption');
+
+/** Crawls that are over: their files are deleted once the report is published. */
+const finished: PageStore[] = [];
+
+const sayResumable = (file: string) => void process.stderr.write(`The crawl is saved in ${file}: run the same command to continue\n`);
+
+/** Tells crawls apart: pages read under other conditions must not be mixed. */
+function crawlKey(flags: NetworkOptions & RenderFlag & TrackerFlag, start: string, config: Config): string {
+  const headers = Object.entries(requestHeaders(flags, config)).sort(([a], [b]) => (a < b ? -1 : 1));
+  const key = JSON.stringify([start, flags.render ?? false, flags.allowTrackers ?? false, flags.userAgent ?? '', headers]);
+  // Headers hold secrets: the file must not reveal them, and guessing them must be slow.
+  return scryptSync(key, 'seobear', 32).toString('hex');
+}
+
+/** Runs a crawl and what uses its pages, with their text on the disk. */
+export async function withStore<T>(
+  flags: ResumeFlag & NetworkOptions & RenderFlag & TrackerFlag,
+  start: string,
+  config: Config,
+  task: (store: PageStore | undefined) => Promise<T>,
+): Promise<T> {
+  let store: PageStore | undefined;
+  if (flags.resume) {
+    store = PageStore.resumable(flags.resume, crawlKey(flags, start, config));
+    if (store.resumed) process.stderr.write(`Resuming: ${store.resumed} page(s) already read\n`);
+  } else {
+    try {
+      store = PageStore.temporary();
+    } catch {
+      // No writable temporary folder: the crawl works in memory.
+    }
+  }
+  try {
+    const result = await task(store);
+    if (store && flags.resume) {
+      if (store.isOutage) {
+        process.stderr.write(`${store.failures} page(s) could not be read. `);
+        sayResumable(flags.resume);
+      } else finished.push(store);
+    }
+    return result;
+  } catch (error) {
+    if (flags.resume) sayResumable(flags.resume);
+    throw error;
+  } finally {
+    store?.close(false);
+  }
+}
 
 /** Command line first, then the configuration file, then the defaults. */
 export function crawlOptions(flags: CrawlFlags & TrackerFlag, config: Config): CrawlOptions {
@@ -227,6 +283,17 @@ export function validateReportOptions(options: ReportOptions): void {
 }
 
 export function publish(full: Report, options: ReportOptions, config: Config): void {
+  const stores = finished.splice(0);
+  try {
+    write(full, options, config);
+  } catch (error) {
+    for (const { file } of stores) sayResumable(file);
+    throw error;
+  }
+  for (const store of stores) store.delete();
+}
+
+function write(full: Report, options: ReportOptions, config: Config): void {
   const report = options.baseline ? applyBaseline(full, readBaseline(options.baseline)) : full;
   // Printed first: nothing is lost if a file cannot be written.
   process.stdout.write(render(report, options.format, ALL_RULES));

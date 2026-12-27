@@ -42,6 +42,7 @@ export function siteReport(site: Site, target: string, config: Config): Report {
         ...(site.trackers.size ? { 'Trackers, not requested': site.trackers.size } : {}),
         'Sitemap URLs': site.sitemap.urls.length,
         ...(refused ? { 'Pages that refuse robots, not audited': refused } : {}),
+        ...(site.resumed ? { 'Pages from an earlier run': `${site.resumed.pages}, the oldest read on ${site.resumed.since.slice(0, 16).replace('T', ' ')} UTC` } : {}),
         ...(site.truncated ? { Crawl: 'partial, orphan pages are not reported' } : {}),
       },
       data: {

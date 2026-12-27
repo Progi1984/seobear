@@ -4,10 +4,11 @@ import { contentGap } from '../commands/contentGap';
 import { analyseLogs } from '../commands/logs';
 import { authority, keywordIdeas, referringDomains } from '../commands/openData';
 import { crawl, type Site } from '../crawl/crawler';
+import type { PageStore } from '../crawl/store';
 import { WebGraph } from '../data/commonCrawl';
 import { parseTarget } from '../utils/target';
 import {
-  collect, crawlOptions, crawlProgress, positiveInt, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
+  collect, crawlOptions, crawlProgress, positiveInt, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions, withStore,
   type CrawlFlags, type NetworkOptions, type RenderFlag, type ReportOptions,
 } from './options';
 import { runReport } from './search';
@@ -86,19 +87,21 @@ export function registerDataCommands(program: Command): void {
       const maxPages = o.maxPages ?? config.crawl.maxPages ?? 100;
       const options = { ...crawlOptions(o, config), maxPages, checkExternal: false, checkResources: false };
       const [start, ...rivals] = [url, ...competitors].map((input) => parseTarget(input));
-      const read = async (start: URL, own: boolean) => {
+      const read = async (start: URL, own: boolean, store: PageStore | undefined) => {
         // Credentials, URL patterns and robots.txt exceptions are for your own site only.
         const network = own ? o : { ...o, header: undefined, auth: undefined };
         const settings = own ? config : { ...config, headers: {} };
         return withLoader(network, start, settings, (client, loadPage) =>
-          crawl(start.href, own ? options : { ...options, include: [], exclude: [], ignoreRobots: false }, { client, loadPage, onProgress }));
+          crawl(start.href, own ? options : { ...options, include: [], exclude: [], ignoreRobots: false }, { client, loadPage, onProgress, store }));
       };
       try {
-        const own = await read(start, true);
-        const others: Site[] = [];
-        const failures = await forEachTolerant(rivals, 1, (rival) => rival.href, async (rival) => void others.push(await read(rival, false)));
-        const report = contentGap(own, others, o, config);
-        return { ...report, failures: [...failures, ...(report.failures ?? [])] };
+        return await withStore(o, start.href, config, async (store) => {
+          const own = await read(start, true, store);
+          const others: Site[] = [];
+          const failures = await forEachTolerant(rivals, 1, (rival) => rival.href, async (rival) => void others.push(await read(rival, false, store)));
+          const report = contentGap(own, others, o, config);
+          return { ...report, failures: [...failures, ...(report.failures ?? [])] };
+        });
       } finally {
         clear();
       }
