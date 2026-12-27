@@ -1,6 +1,7 @@
 import { closeSync, existsSync, openSync, unlinkSync, writeFileSync } from 'node:fs';
 import { InvalidArgumentError, Option, type Command } from 'commander';
 import { Renderer } from '../browser/renderer';
+import { createTrackerFilter, PRIVACY_HEADERS } from '../browser/trackers';
 import { applyBaseline, readBaseline } from '../core/baseline';
 import { loadConfig, type Config } from '../core/config';
 import { ALL_RULES, RULE_IDS } from '../core/registry';
@@ -74,7 +75,8 @@ export const withCrawlOptions = (command: Command) =>
     .option('--no-resources', 'do not check images, scripts and stylesheets');
 
 /** Command line first, then the configuration file, then the defaults. */
-export function crawlOptions(flags: CrawlFlags, { crawl }: Config): CrawlOptions {
+export function crawlOptions(flags: CrawlFlags & TrackerFlag, config: Config): CrawlOptions {
+  const { crawl } = config;
   const defaults = DEFAULT_CRAWL_OPTIONS;
   return {
     maxPages: flags.maxPages ?? crawl.maxPages ?? defaults.maxPages,
@@ -86,6 +88,7 @@ export function crawlOptions(flags: CrawlFlags, { crawl }: Config): CrawlOptions
     ignoreRobots: flags.ignoreRobots ?? false,
     checkExternal: flags.external,
     checkResources: flags.resources,
+    isTracker: trackerFilter(flags, config),
   };
 }
 
@@ -142,7 +145,7 @@ export function createClient(
 ): HttpClient {
   const headers = requestHeaders(options, config);
   if (options.insecure) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-  return new HttpClient({ timeoutMs: options.timeout, userAgent: options.userAgent, headers, headersFor: scope });
+  return new HttpClient({ timeoutMs: options.timeout, userAgent: options.userAgent, headers, headersFor: scope, publicHeaders: PRIVACY_HEADERS });
 }
 
 /** A single host receives credentials: better stop than audit the login page of the others. */
@@ -156,12 +159,22 @@ export interface RenderFlag {
   render?: boolean;
 }
 
+export interface TrackerFlag {
+  allowTrackers?: boolean;
+}
+
+export const withTrackerOption = (command: Command) =>
+  command.option('--allow-trackers', 'load Matomo, Google Analytics... (blocked by default: audits are not visits)');
+
+export const trackerFilter = (flags: TrackerFlag, config: Config) =>
+  flags.allowTrackers ? undefined : createTrackerFilter(config.blockTrackers);
+
 export const withRenderOption = (command: Command) =>
-  command.option('--render', 'run JavaScript in Chromium before reading pages (needs Playwright)');
+  withTrackerOption(command).option('--render', 'run JavaScript in Chromium before reading pages (needs Playwright)');
 
 /** Runs a task with the loader matching the options, and closes the browser afterwards. */
 export async function withLoader<T>(
-  options: NetworkOptions & RenderFlag,
+  options: NetworkOptions & RenderFlag & TrackerFlag,
   target: URL,
   config: Config,
   task: (client: HttpClient, loadPage: PageLoader) => Promise<T>,
@@ -174,6 +187,7 @@ export async function withLoader<T>(
     headers: requestHeaders(options, config),
     headersFor: credentialScope(target),
     insecure: options.insecure,
+    isTracker: trackerFilter(options, config),
   });
   try {
     return await task(client, renderer.load);

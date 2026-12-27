@@ -5,6 +5,7 @@ import { parsePage, type Page } from '../page/parse';
 import { isLocalHost } from '../utils/network';
 import { UsageError } from '../utils/target';
 import { findPlaywright } from './playwright';
+import { PRIVACY_HEADERS, type TrackerFilter } from './trackers';
 
 export interface RendererOptions {
   timeoutMs: number;
@@ -13,6 +14,8 @@ export interface RendererOptions {
   headers: Record<string, string>;
   headersFor: (url: URL) => boolean;
   insecure?: boolean;
+  /** Requests that must not be sent. */
+  isTracker?: TrackerFilter;
 }
 
 type MayLoad = Parameters<PageLoader>[2];
@@ -84,8 +87,15 @@ export class Renderer {
       acceptDownloads: false,
       // Requests made by service workers would escape the rules below.
       serviceWorkers: 'block',
+      extraHTTPHeaders: this.options.isTracker ? PRIVACY_HEADERS : undefined,
     });
     try {
+      if (this.options.isTracker) {
+        await context.addInitScript(() => {
+          Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' });
+          Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true });
+        });
+      }
       // Only popups: the audited page has its own rules.
       await context.route('**/*', (route) => route.abort());
       const seen = new Set<string>();
@@ -206,7 +216,9 @@ export class Renderer {
     const request = route.request();
     let url = request.url();
     let method = request.method();
-    const isAllowed = async () => !mayLoad || (await mayLoad(url));
+    // The audited page itself is always loaded, whatever its address.
+    const isPage = request.isNavigationRequest() && !request.frame().parentFrame();
+    const isAllowed = async () => (isPage || !this.options.isTracker?.(url)) && (!mayLoad || (await mayLoad(url)));
     if (!(await isAllowed())) return route.abort('blockedbyclient');
     if (!Object.keys(this.headers).length || !this.options.headersFor(new URL(url))) return route.continue();
 

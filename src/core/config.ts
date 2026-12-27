@@ -38,10 +38,12 @@ export interface Config {
   ignore: { rule?: string; url?: string }[];
   headers: Record<string, string>;
   crawl: CrawlConfig;
+  /** Trackers to block in addition to the known ones, `*` is a wildcard. */
+  blockTrackers: string[];
 }
 
 const CONFIG_FILE = 'seobear.config.json';
-const KEYS = ['$schema', 'failOn', 'rules', 'thresholds', 'ignore', 'headers', 'crawl'];
+const KEYS = ['$schema', 'failOn', 'rules', 'thresholds', 'ignore', 'headers', 'crawl', 'blockTrackers'];
 
 export const defaultConfig = (): Config => ({
   failOn: 'error',
@@ -50,6 +52,7 @@ export const defaultConfig = (): Config => ({
   ignore: [],
   headers: {},
   crawl: {},
+  blockTrackers: [],
 });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -125,6 +128,12 @@ export function loadConfig(file: string | undefined, knownRules: ReadonlySet<str
         return resolved;
       });
     }
+  }
+  if (raw.blockTrackers !== undefined) {
+    if (!Array.isArray(raw.blockTrackers) || raw.blockTrackers.some((v) => typeof v !== 'string')) {
+      return fail('blockTrackers must be a list of URL patterns');
+    }
+    config.blockTrackers = raw.blockTrackers;
   }
   if (raw.crawl !== undefined) {
     if (!isObject(raw.crawl)) return fail('crawl must be an object');

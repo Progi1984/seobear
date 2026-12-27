@@ -146,6 +146,14 @@ No free source gives search volumes, or the traffic and full backlinks of other 
 | `paid:backlinks <domain>` | Backlinks with anchor, follow and date |
 | `paid:mentions <keyword>` | Pages mentioning a brand or a topic |
 
+## Your statistics stay clean
+
+Audits are never counted as visits. By default, `--render`, `lighthouse` and the check of images and scripts do not load Matomo (cloud or self-hosted), Google Analytics, Tag Manager, Plausible, Piano, Hotjar, Clarity, advertising pixels and similar tools. Every request also carries the `DNT` and `Sec-GPC` headers.
+
+- For a tracker served from an unusual address, add it to `seobear.config.json`: `"blockTrackers": ["https://stats.example.com/*"]`.
+- `--allow-trackers` loads them, for instance to measure their weight with Lighthouse, or when Tag Manager adds content to your pages.
+- Statistics computed from server logs still see the requests: filter the user agent `seobear`, or set your own with `--user-agent`. With `lighthouse`, pages are loaded by Chrome itself.
+
 ## Reports
 
 The report is printed in the `--format` of your choice. `--report <format>=<file>` also writes files, and can be repeated:

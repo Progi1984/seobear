@@ -6,6 +6,7 @@ import { createReport, toFindings } from '../core/report';
 import type { Finding, Report, RuleMeta } from '../core/types';
 import { UsageError } from '../utils/target';
 import { findPlaywright } from './playwright';
+import { PRIVACY_HEADERS } from './trackers';
 
 export const LIGHTHOUSE_RULES: RuleMeta[] = [
   { id: 'lighthouse-score', severity: 'error', category: 'performance', description: 'Lighthouse scores must reach the minimum requested' },
@@ -36,6 +37,8 @@ export interface LighthouseOptions {
   /** For each run. */
   timeoutMs: number;
   desktop: boolean;
+  /** URL patterns that Chrome must not load. */
+  blocked: string[];
   minimum: Partial<Record<Category, number>>;
 }
 
@@ -68,11 +71,15 @@ async function chromePath(): Promise<string | undefined> {
   }
 }
 
-async function runOnce([program, ...first]: string[], url: string, { desktop, timeoutMs }: LighthouseOptions, chrome?: string): Promise<LighthouseResult> {
+async function runOnce(
+  [program, ...first]: string[], url: string, { desktop, timeoutMs, blocked }: LighthouseOptions, chrome?: string,
+): Promise<LighthouseResult> {
   const args = [
     ...first, url, '--output=json', '--output-path=stdout', '--quiet', `--only-categories=${CATEGORIES.join(',')}`,
     `--chrome-flags=--headless=new${process.env.CI ? ' --no-sandbox' : ''}`,
     ...(desktop ? ['--preset=desktop'] : []),
+    ...blocked.map((pattern) => `--blocked-url-patterns=${pattern}`),
+    ...(blocked.length ? [`--extra-headers=${JSON.stringify(PRIVACY_HEADERS)}`] : []),
   ];
   const { code, stdout, stderr } = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     const child = spawn(program, args, {

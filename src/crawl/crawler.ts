@@ -19,6 +19,8 @@ export interface CrawlOptions {
   ignoreRobots: boolean;
   checkExternal: boolean;
   checkResources: boolean;
+  /** Resources that are not requested, so that the crawl is not counted as a visit. */
+  isTracker?: (url: string) => boolean;
 }
 
 export const DEFAULT_CRAWL_OPTIONS: CrawlOptions = {
@@ -287,7 +289,7 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
   }
   if (options.checkResources) {
     const resources = pages.flatMap((p) => [...p.resources, ...p.images.map((i) => i.src)]);
-    await check(new Set(resources.filter((url) => url && (!isInternal(url) || isPermitted(url)))), site.resources);
+    await check(new Set(resources.filter((url) => url && !options.isTracker?.(url) && (!isInternal(url) || isPermitted(url)))), site.resources);
   }
   // As many as pages at most: a site in sixty languages has thousands of alternates.
   const declared = [...linking.flatMap((p) => p.canonical ?? []), ...linking.flatMap((p) => p.hreflangs.map((h) => h.url))];

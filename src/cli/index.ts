@@ -1,5 +1,6 @@
 import { Command, CommanderError, Option } from 'commander';
 import { lighthouse } from '../browser/lighthouse';
+import { TRACKER_PATTERNS } from '../browser/trackers';
 import { audit } from '../commands/audit';
 import { crawlCommand } from '../commands/crawl';
 import { diff } from '../commands/diff';
@@ -28,10 +29,12 @@ import {
   withNetworkOptions,
   withRenderOption,
   withReportOptions,
+  withTrackerOption,
   type CrawlFlags,
   type NetworkOptions,
   type RenderFlag,
   type ReportOptions,
+  type TrackerFlag,
 } from './options';
 import { registerDataCommands } from './data';
 import { registerSearchCommands } from './search';
@@ -122,7 +125,7 @@ export function buildProgram(): Command {
     publish(report, options, config);
   });
 
-  withReportOptions(
+  withReportOptions(withTrackerOption(
     program
       .command('lighthouse <urls...>')
       .description('Measure pages with Lighthouse (needs Lighthouse and Chrome)')
@@ -133,7 +136,7 @@ export function buildProgram(): Command {
       .option('--min-accessibility <score>', 'fail below this score, from 0 to 100', percentage)
       .option('--min-best-practices <score>', 'fail below this score, from 0 to 100', percentage)
       .option('--min-seo <score>', 'fail below this score, from 0 to 100', percentage),
-  ).action(async (inputs: string[], options: ReportOptions & LighthouseFlags) => {
+  )).action(async (inputs: string[], options: ReportOptions & LighthouseFlags & TrackerFlag) => {
     validateReportOptions(options);
     const config = readConfig(options);
     const minimum = {
@@ -146,7 +149,8 @@ export function buildProgram(): Command {
     if (process.env.SEOBEAR_AUTH || Object.keys(config.headers).length) {
       warn('Lighthouse does not receive SEOBEAR_AUTH nor the headers of the configuration: it would send them to third parties');
     }
-    const settings = { runs: options.runs, timeoutMs: options.timeout, desktop: options.desktop ?? false, minimum };
+    const blocked = options.allowTrackers ? [] : [...TRACKER_PATTERNS, ...config.blockTrackers];
+    const settings = { runs: options.runs, timeoutMs: options.timeout, desktop: options.desktop ?? false, blocked, minimum };
     const { report, failures } = await lighthouse(urls, settings, config);
     publishAudit(report, failures, options, config);
   });
