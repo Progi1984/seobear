@@ -45,6 +45,7 @@ export function siteReport(site: Site, target: string, config: Config): Report {
       },
       data: {
         healthScore: health,
+        origin: site.origin,
         truncated: site.truncated,
         pages: pages.map((p) => ({
           url: p.url,

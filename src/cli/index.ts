@@ -1,6 +1,7 @@
 import { Command, CommanderError, Option } from 'commander';
 import { audit } from '../commands/audit';
 import { crawlCommand } from '../commands/crawl';
+import { diff } from '../commands/diff';
 import { checkHttpsRedirect, type DoctorResult } from '../commands/doctorHttps';
 import { checkWwwRedirect, type WwwPreference } from '../commands/doctorWww';
 import type { Config } from '../core/config';
@@ -17,6 +18,7 @@ import {
   publish,
   readConfig,
   validateReportOptions,
+  withBaselineOption,
   withCrawlOptions,
   withNetworkOptions,
   withReportOptions,
@@ -66,8 +68,10 @@ export function buildProgram(): Command {
     reportDoctor(domain, await checkWwwRedirect(domain, options.prefer, doctorClient(domain, options)));
   });
 
-  withReportOptions(
-    withNetworkOptions(program.command('audit <urls...>').description('Audit one or more pages, without crawling')),
+  withBaselineOption(
+    withReportOptions(
+      withNetworkOptions(program.command('audit <urls...>').description('Audit one or more pages, without crawling')),
+    ),
   ).action(async (inputs: string[], options: NetworkOptions & ReportOptions) => {
     validateReportOptions(options);
     const config = readConfig(options);
@@ -76,9 +80,11 @@ export function buildProgram(): Command {
     publishAudit(report, failures, options, config);
   });
 
-  withReportOptions(
-    withCrawlOptions(
-      withNetworkOptions(program.command('crawl <url>').description('Crawl a site and audit every page, link and sitemap')),
+  withBaselineOption(
+    withReportOptions(
+      withCrawlOptions(
+        withNetworkOptions(program.command('crawl <url>').description('Crawl a site and audit every page, link and sitemap')),
+      ),
     ),
   ).action(async (input: string, options: NetworkOptions & ReportOptions & CrawlFlags) => {
     validateReportOptions(options);
@@ -88,6 +94,14 @@ export function buildProgram(): Command {
     const client = createClient(options, start, config);
     const report = await crawlCommand(start, crawlOptions(options, config), config, { client, onProgress }).finally(clear);
     publish(report, options, config);
+  });
+
+  withReportOptions(
+    program.command('diff <before.json> <after.json>').description('Compare two JSON reports: new and fixed problems, changed pages'),
+  ).action((before: string, after: string, options: ReportOptions) => {
+    validateReportOptions(options);
+    const config = readConfig(options);
+    publish(diff(before, after, config), options, config);
   });
 
   program

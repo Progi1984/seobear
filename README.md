@@ -19,6 +19,7 @@ node dist/index.js --help
 | `doctor:www <domain>` | www and non-www must end on a single host (`--prefer www\|apex\|any`) |
 | `audit <urls...>` | Audits pages: indexing, content, links, images, structured data, hreflang, performance, security |
 | `crawl <url>` | Crawls a site and audits every page, plus broken links, redirects, orphans, duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
+| `diff <before.json> <after.json>` | Compares two JSON reports: new and fixed problems, pages added or removed, changed titles, canonicals... |
 | `rules` | Lists every rule (`--json` for tools) |
 
 ### Crawling
@@ -44,6 +45,20 @@ seobear audit https://example.com --report junit=seo.xml --report html=seo.html
 ```
 
 Formats: `console`, `json`, `junit`, `sarif`, `markdown`, `html`, `csv`.
+
+## Only fail on regressions
+
+Keep the JSON report of a run and compare the next ones with it. Known problems are left out of the report and of the exit code:
+
+```sh
+seobear crawl https://example.com --format json --fail-on never > baseline.json
+seobear crawl https://preview.example.com --baseline baseline.json
+```
+
+- Host names are left out of the comparison, so a preview can be compared with production. A preview may keep the canonicals and the sitemap of production: this is not a new problem.
+- Sizes, times and counts may move without being reported. A new HTTP status, canonical or element is.
+- The JSON report of a run with `--baseline` keeps the known problems: it can be the next baseline.
+- A problem only counts as fixed when its page was read again.
 
 ## Configuration
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { Finding, Report, RuleMeta, Severity } from '../core/types';
-import { paint, type Color } from '../utils/output';
+import type { Finding, PageChanges, Report, RuleMeta, Severity } from '../core/types';
+import { paint, stripControl as safe, type Color } from '../utils/output';
 import { bareHost } from '../utils/target';
 
 export const FORMATS = ['console', 'json', 'junit', 'sarif', 'markdown', 'html', 'csv'] as const;
@@ -9,8 +9,6 @@ export type Format = (typeof FORMATS)[number];
 const MAX_DETAILS = 10;
 const MAX_URLS = 5;
 
-/** Page content is untrusted: keep control characters away from terminals and XML. */
-const safe = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f\ufffe\uffff\p{Cs}]+/gu, ' ');
 const xml = (text: string) =>
   safe(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -19,6 +17,20 @@ const totals = ({ summary: s }: Report) => `${s.error} error(s), ${s.warning} wa
 
 function shorten(values: string[], max: number): string[] {
   return values.length > max ? [...values.slice(0, max), `... and ${values.length - max} more`] : values;
+}
+
+const MAX_CHANGES = 50;
+
+/** Changes of pages found by `diff`, by kind. */
+function changes(report: Report): { title: string; lines: string[] }[] {
+  if (report.command !== 'diff') return [];
+  const { added, removed, changed, notRead = [] } = report.data?.pages as PageChanges;
+  return [
+    { title: 'Pages added', lines: added },
+    { title: 'Pages removed', lines: removed },
+    { title: 'Pages not read this time', lines: notRead },
+    { title: 'SEO tags changed', lines: changed.map((c) => `${c.page} ${c.field}: ${c.before} -> ${c.after}`) },
+  ].flatMap(({ title, lines }) => (lines.length ? [{ title, lines: shorten(lines, MAX_CHANGES) }] : []));
 }
 
 /** Groups identical problems so that a template issue is reported once. */
@@ -47,6 +59,7 @@ function renderConsole(report: Report): string {
   }
   if (report.findings.length) lines.push('');
   lines.push(...stats(report).map(safe), totals(report));
+  for (const { title, lines: list } of changes(report)) lines.push('', paint('bold', title), ...list.map((line) => `  ${safe(line)}`));
   return lines.join('\n') + '\n';
 }
 
@@ -129,6 +142,7 @@ function renderMarkdown(report: Report): string {
       lines.push(`| ${f.severity} | \`${f.rule}\` | ${pages} | ${md(f.message)} (${md(f.url)}) |`);
     }
   }
+  for (const { title, lines: list } of changes(report)) lines.push('', `### ${title}`, '', ...list.map((line) => `- ${md(line)}`));
   return lines.join('\n') + '\n';
 }
 
@@ -155,6 +169,7 @@ td:first-child{width:40%}ul{margin:.3rem 0;padding-left:1.2rem}small{opacity:.7}
 <h1>SEO audit</h1><p>${xml(report.target)}<br><small>${xml(report.generatedAt)}, seobear ${xml(report.version)}</small></p>
 <p><strong>${totals(report)}</strong></p><ul>${stats(report).map((s) => `<li>${xml(s)}</li>`).join('')}</ul>
 ${sections.join('\n') || '<p>No problem found.</p>'}
+${changes(report).map(({ title, lines }) => `<h2>${title}</h2><ul>${lines.map((line) => `<li>${xml(line)}</li>`).join('')}</ul>`).join('\n')}
 </body></html>
 `;
 }
