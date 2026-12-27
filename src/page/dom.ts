@@ -5,17 +5,17 @@ import { parse, type DefaultTreeAdapterTypes } from 'parse5';
  * thousands of nested tags must not overflow the stack.
  */
 export type Element = DefaultTreeAdapterTypes.Element;
-type Node = DefaultTreeAdapterTypes.Node;
+export type Node = DefaultTreeAdapterTypes.Node;
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
-const HIDDEN = new Set(['script', 'style', 'noscript', 'template', 'svg', 'title']);
-const INLINE = new Set([
+export const HIDDEN = new Set(['script', 'style', 'noscript', 'template', 'svg', 'title']);
+export const INLINE = new Set([
   'a', 'abbr', 'b', 'bdi', 'bdo', 'cite', 'code', 'del', 'dfn', 'em', 'font', 'i', 'ins', 'kbd', 'mark', 'q',
   's', 'samp', 'small', 'span', 'strong', 'sub', 'sup', 'time', 'u', 'var', 'wbr',
 ]);
 
-const isElement = (node: Node): node is Element => 'tagName' in node;
-const childrenOf = (node: Node): Node[] => ('childNodes' in node ? node.childNodes : []);
+export const isElement = (node: Node): node is Element => 'tagName' in node;
+export const childrenOf = (node: Node): Node[] => ('childNodes' in node ? node.childNodes : []);
 
 export const attr = (el: Element | undefined, name: string): string | undefined =>
   el?.attrs.find((a) => a.name === name)?.value;
@@ -27,7 +27,7 @@ export const BOILERPLATE: ReadonlySet<string> = new Set(['nav', 'header', 'foote
 const ROLES: Record<string, string> = {
   navigation: 'nav', menu: 'nav', menubar: 'nav', search: 'nav', banner: 'header', contentinfo: 'footer', complementary: 'aside', dialog: 'dialog',
 };
-const isSkipped = (el: Element, skip: ReadonlySet<string>) => {
+export const isSkipped = (el: Element, skip: ReadonlySet<string>) => {
   const role = attr(el, 'role')?.trim().toLowerCase() ?? '';
   return skip.has(el.tagName) || (Object.hasOwn(ROLES, role) && skip.has(ROLES[role]));
 };

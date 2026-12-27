@@ -1,6 +1,7 @@
 import type { Command } from 'commander';
 import { Crux, cruxReport } from '../api/crux';
 import { periods, SearchConsole, siteProperty } from '../api/searchConsole';
+import { citabilityOf, citabilityReport } from '../commands/citability';
 import { crawlCommand } from '../commands/crawl';
 import { linkSuggestions } from '../commands/linkSuggestions';
 import { planReport } from '../commands/plan';
@@ -12,7 +13,7 @@ import { crawl, type PageLoader, type Site } from '../crawl/crawler';
 import { stripControl } from '../utils/output';
 import { bareHost, parseTarget, UsageError } from '../utils/target';
 import {
-  crawlOptions, crawlProgress, positiveInt, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
+  crawlOptions, crawlProgress, percentage, positiveInt, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
   type CrawlFlags, type NetworkOptions, type RenderFlag, type ReportOptions, type TrackerFlag,
 } from './options';
 import { runReport } from './search';
@@ -79,6 +80,24 @@ export function registerInsightCommands(program: Command): void {
         }
       }
       return report;
+    }));
+
+  withSiteOptions(
+    program
+      .command('citability <urls...>')
+      .description('How easy pages are to quote for AI assistants: direct answers, clear sections, figures, sources')
+      .option('--site', 'crawl the site from the URL and score every page')
+      .option('--min-score <n>', 'fail when a page scores less, up to 100', percentage)
+      .option('--limit <n>', 'rows to display', positiveInt, 50),
+  ).action((urls: string[], o: SiteFlags & { site?: boolean; minScore?: number; limit: number }) =>
+    runReport(o, async (config) => {
+      if (!o.site) return onPages(urls, o, config, (list, loadPage) => citabilityOf(list, loadPage, o, config));
+      if (urls.length > 1) throw new UsageError('--site takes a single URL');
+      const site = await crawlSite(urls[0], o, config);
+      const live = [...site.pages.values()].filter((p) => p.isHtml && p.status < 300);
+      if (!live.length) throw new Error(`No page of ${site.origin} could be read`);
+      const pages = live.filter((p) => !p.noindex && (!p.canonical || p.canonical === p.url));
+      return citabilityReport(pages, site.origin, { minScore: o.minScore, limit: o.limit, truncated: site.truncated }, config);
     }));
 
   withSiteOptions(

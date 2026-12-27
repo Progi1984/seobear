@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Hop, HttpResult } from '../http/client';
-import { attr, BOILERPLATE, descendants, iconLabel, parseHtml, textOf, type Element } from './dom';
+import { attr, BOILERPLATE, childrenOf, descendants, HIDDEN, iconLabel, INLINE, isElement, isSkipped, parseHtml, textOf, type Element, type Node } from './dom';
 
 export interface Link {
   url: string;
@@ -14,6 +14,13 @@ export interface Image {
   /** null when the attribute is missing; an empty alt marks a decorative image. */
   alt: string | null;
   hasSize: boolean;
+}
+/** Piece of the main content, in reading order. */
+export interface Block {
+  type: 'heading' | 'paragraph' | 'list' | 'table';
+  /** Of headings only. */
+  level?: number;
+  text: string;
 }
 export interface JsonLd {
   items: Record<string, unknown>[];
@@ -64,6 +71,7 @@ export interface Page {
   mainText: string;
   /** Same, also without the text of links and headings: where a link could be added. A "|" separates its blocks. */
   linkableText: string;
+  blocks: Block[];
   contentHash: string;
   /** Words before JavaScript ran, when the page was rendered in a browser. */
   rawWordCount?: number;
@@ -146,6 +154,66 @@ function parseJsonLd(raw: string): JsonLd {
 
 /** URLs of a srcset attribute: `a.png 1x, b.png 2x`. */
 const srcsetUrls = (srcset: string) => [...srcset.matchAll(/([^\s,](?:\S*[^\s,])?)(?:\s+[^,]*)?(?:,|$)/g)].map((m) => m[1]);
+
+const BLOCK_TYPES: Record<string, Block['type']> = { p: 'paragraph', blockquote: 'paragraph', ul: 'list', ol: 'list', dl: 'list', table: 'table' };
+
+/** Not text to read, or not part of a sentence. */
+const NOT_A_BLOCK = [...HIDDEN, 'pre', 'figcaption', 'textarea', 'iframe', 'video', 'audio', 'object'];
+/** Do not cut the sentence around them. */
+const IN_TEXT: ReadonlySet<string> = new Set([...INLINE, 'img', 'picture', 'source', 'label']);
+/** Text outside of a paragraph must look like a sentence: dates and labels are often in a <div> too. */
+const isSentence = (text: string) => /\p{L}/u.test(text) && (/[.!?…:。！？]["”»)]?$/.test(text) || countWords(text) >= 10);
+/** Lists of sections and layout tables only hold other blocks. */
+const isLayout = (el: Element) =>
+  /^(presentation|none)$/.test(attr(el, 'role') ?? '') || descendants(el).some((d) => /^(h[1-6]|table)$/.test(d.tagName));
+
+function readBlocks(root: Element, skip: ReadonlySet<string>): Block[] {
+  const ignored = new Set([...skip, ...NOT_A_BLOCK]);
+  const blocks: Block[] = [];
+  let loose = '';
+  let isAfterBreak = false;
+  const flush = () => {
+    const text = clean(loose);
+    if (isSentence(text)) blocks.push({ type: 'paragraph', text });
+    loose = '';
+  };
+  // null marks the end of a container.
+  const stack: (Node | null)[] = [...childrenOf(root)].reverse();
+  while (stack.length) {
+    const node = stack.pop() as Node | null;
+    if (node === null) flush();
+    else if (node.nodeName === '#text' && 'value' in node) {
+      loose += node.value;
+      if (node.value.trim()) isAfterBreak = false;
+    }
+    if (node === null || !isElement(node)) continue;
+    const tag = node.tagName;
+    const level = /^h[1-6]$/.test(tag) ? Number(tag[1]) : undefined;
+    const type = level ? 'heading' : Object.hasOwn(BLOCK_TYPES, tag) ? BLOCK_TYPES[tag] : undefined;
+    if (isSkipped(node, ignored)) {
+      flush();
+    } else if (tag === 'br') {
+      // Two of them often stand for a new paragraph.
+      if (isAfterBreak) flush();
+      else loose += ' ';
+      isAfterBreak = true;
+    } else if (type && !((type === 'list' || type === 'table') && isLayout(node))) {
+      flush();
+      // Paragraphs of a list or a table are part of it.
+      const text = clean(textOf(node));
+      if (text) blocks.push({ type, text, ...(level ? { level } : {}) });
+    } else {
+      if (!IN_TEXT.has(tag)) {
+        flush();
+        stack.push(null);
+      }
+      const children = childrenOf(node);
+      for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    }
+  }
+  flush();
+  return blocks;
+}
 
 /** Extracts everything the rules need. `renderedHtml` replaces the body after JavaScript rendering. */
 export function parsePage(result: HttpResult, renderedHtml?: string): Page {
@@ -293,6 +361,7 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     wordCount: countWords(text),
     mainText: main ? clean(textOf(main, { skip })) : '',
     linkableText: main ? clean(textOf(main, { skip: new Set([...skip, ...NOT_LINKABLE]), breaks: true })) : '',
+    blocks: main ? readBlocks(main, skip) : [],
     contentHash: createHash('sha1').update(text.toLowerCase()).digest('hex'),
   };
 }
