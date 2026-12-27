@@ -99,7 +99,7 @@ test('reads YAML and TOML front matter', () => {
   expect(frontMatter('---\ntitle: "On two\n  lines \\u00e9"\nkeyword: ["blue, chair", x]\n...\nBody').fields).toEqual({ title: 'On two lines é', keyword: 'blue, chair' });
   expect(frontMatter('---\ntitle: ~\nkeyword: null\nseo:\n  title: Other\nkeywords: [a]\n---\n').fields).toEqual({});
   expect(frontMatter('---\nkeyword: [\n  chair, table\n]\ntitle: a # b\n---\n').fields).toMatchObject({ title: 'a' });
-  expect(frontMatter('+++\n  title = "T"\ntags = [\n"a",\n]\nkeyword = [\n"k",\n]\ndescription = \"\"\"\nLong\ntext\"\"\"\n[params]\ntitle = "Other"\n+++\n').fields).toEqual({ title: 'T', keyword: 'k', description: 'Long text' });
+  expect(frontMatter('+++\n  title = "T"\ntags = [\n"a",\n]\nkeyword = [\n"k",\n]\ndescription = """\nLong\ntext"""\n[params]\ntitle = "Other"\n+++\n').fields).toEqual({ title: 'T', keyword: 'k', description: 'Long text' });
   expect(frontMatter('Text\n\n---\na: b\n---\n').fields).toEqual({});
 });
 

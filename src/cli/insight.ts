@@ -259,7 +259,7 @@ export function registerInsightCommands(program: Command): void {
       const traffic = o.gsc ? await new SearchConsole().query(siteProperty(o.gsc), periods(28).current, ['page']) : undefined;
       const start = parseTarget(url);
       const crawl = saved ?? await withCrawl(start, o, config, (dependencies) => crawlCommand(start, crawlOptions(o, config), config, dependencies));
-      const field = crux ? await fieldData(crux, String(crawl.data?.origin ?? crawl.target), config) : {};
+      const field = crux ? await fieldData(crux, typeof crawl.data?.origin === 'string' ? crawl.data.origin : crawl.target, config) : {};
       return planReport({ crawl, traffic, ...field }, o.limit, config);
     }));
 

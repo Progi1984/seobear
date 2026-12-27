@@ -63,7 +63,7 @@ export const isItem = (value: unknown): value is Item => typeof value === 'objec
 const isReference = (item: Item) => '@id' in item && Object.keys(item).length === 1;
 /** null, "", [] and {} say nothing. */
 export const isFilled = (value: unknown): boolean =>
-  Array.isArray(value) ? value.some(isFilled) : isItem(value) ? Object.keys(value).length > 0 : value !== undefined && value !== null && String(value).trim() !== '';
+  Array.isArray(value) ? value.some(isFilled) : isItem(value) ? Object.keys(value).length > 0 : value !== undefined && value !== null && (value as string | number | boolean).toString().trim() !== '';
 
 interface Found {
   item: Item;

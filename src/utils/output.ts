@@ -16,4 +16,5 @@ export const warn = (msg: string) => console.error(`${paint('yellow', '[WARNING]
 export const err = (msg: string) => console.error(`${paint('red', '[ERROR]', process.stderr)} ${msg}`);
 
 /** Page content is untrusted: keep control characters away from terminals and XML. */
+// eslint-disable-next-line no-control-regex
 export const stripControl = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f\ufffe\uffff\p{Cs}]+/gu, ' ');

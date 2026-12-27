@@ -176,10 +176,10 @@ const isAside = (el: Element): boolean =>
 function parseJsonLd(raw: string): JsonLd {
   try {
     const data: unknown = JSON.parse(raw);
-    const items = (Array.isArray(data) ? data : [data]).flatMap((item) => {
+    const items = (Array.isArray(data) ? (data as unknown[]) : [data]).flatMap((item) => {
       if (typeof item !== 'object' || item === null) return [];
       const graph = (item as Record<string, unknown>)['@graph'];
-      return Array.isArray(graph) ? graph.filter((g) => typeof g === 'object' && g !== null) : [item];
+      return Array.isArray(graph) ? (graph as unknown[]).filter((g) => typeof g === 'object' && g !== null) : [item];
     });
     return { items: items as Record<string, unknown>[] };
   } catch (error) {

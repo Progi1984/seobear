@@ -115,7 +115,7 @@ async function runOnce(
   });
   let result: LighthouseResult;
   try {
-    result = JSON.parse(stdout);
+    result = JSON.parse(stdout) as LighthouseResult;
   } catch {
     throw new Error(`Lighthouse failed on ${url} (exit code ${code}): ${stderr.trim().split('\n').pop() ?? ''}`);
   }

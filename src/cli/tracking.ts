@@ -99,7 +99,7 @@ export function registerTrackingCommands(program: Command): void {
     }));
 
   withReportOptions(program.command('ai:trend <history>').description('Visibility in AI assistants over time, telling real changes from chance'))
-    .action((file: string, o: ReportOptions) => runReport(o, async (config) => aiTrend(file, config)));
+    .action((file: string, o: ReportOptions) => runReport(o, (config) => Promise.resolve(aiTrend(file, config))));
 
   withReportOptions(
     program
