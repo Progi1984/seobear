@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { crawlDelay, isAllowed, parseRobots } from '../../src/crawl/robots';
+import { atMost } from '../helpers/project';
 
 const allowed = (robots: string, path: string, agent = 'seobear') =>
   isAllowed(parseRobots(robots), agent, `https://example.com${path}`);
@@ -36,7 +37,7 @@ test('an empty Disallow allows everything', () => {
 test('hostile patterns stay fast', () => {
   const start = Date.now();
   allowed(`User-agent: *\nDisallow: /${'*a'.repeat(200)}$`, `/${'a'.repeat(5000)}b`);
-  expect(Date.now() - start).toBeLessThan(200);
+  expect(Date.now() - start).toBeLessThan(atMost(200));
 });
 
 test('compares paths whatever their encoding', () => {

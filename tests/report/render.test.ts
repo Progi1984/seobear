@@ -59,3 +59,26 @@ test('an empty report is valid in every format', () => {
   for (const format of FORMATS) expect(render(empty, format, rules).length).toBeGreaterThan(0);
   expect(render(empty, 'junit', rules)).toContain('failures="0"');
 });
+
+test('long lists are cut, and say how much is left', () => {
+  const many = Array.from({ length: 120 }, (_, i) => ({ rule: 'csp', severity: 'info' as const, category: 'security', url: `https://example.com/${i}`, message: 'm' }));
+  const part = { title: 'Part', intro: 'Intro.', stats: { Rows: 1 }, hidden: 7, table: { columns: ['page'], rows: [['x'.repeat(100)]] } };
+  const long: Report = { ...report, findings: many, sections: [part, { title: 'Empty', intro: '', stats: {} }, { title: 'Failed', intro: '', stats: {}, error: 'Refused' }] };
+  const text = render(long, 'console', rules);
+  expect(text).toContain('... and 115 more');
+  expect(text).toContain('... and 7 more');
+  expect(text).toContain(`${'x'.repeat(79)}…`);
+  expect(text).toContain('Nothing to report.');
+  expect(render(long, 'markdown', rules)).toContain('... and 7 more.');
+  const html = render(long, 'html', rules);
+  expect(html).toContain('... and 20 more, listed in the JSON report.');
+  expect(html).toContain('<p>... and 7 more.</p>');
+  expect(html).toContain('Refused');
+  expect(render({ ...long, findings: [] }, 'markdown', rules)).toContain('No problem found.');
+});
+
+test('CSV gives the table of a report, SARIF a place to findings without URL', () => {
+  expect(render({ ...report, table: { columns: ['keyword', 'clicks'], rows: [['a, b', 3]] } }, 'csv', rules)).toBe('keyword,clicks\n"a, b",3\n');
+  const sarif = JSON.parse(render({ ...report, findings: [{ ...report.findings[0], url: 'Googlebot' }] }, 'sarif', rules));
+  expect(sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri).toBe('index');
+});

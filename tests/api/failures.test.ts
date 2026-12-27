@@ -11,6 +11,7 @@ import type { Report } from '../../src/core/types';
 import { fakeApi, withEnv, type ApiCall } from '../helpers/api';
 import { runCli } from '../helpers/cli';
 import { startServer } from '../helpers/server';
+import { PROJECT } from '../helpers/project';
 
 const config = defaultConfig();
 const NO_GOOGLE = { GSC_ACCESS_TOKEN: undefined, GSC_CREDENTIALS_JSON: undefined, GOOGLE_APPLICATION_CREDENTIALS: undefined };
@@ -158,7 +159,7 @@ test('tells which URLs of a sitemap were left out', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'seobear-'));
   writeFileSync(join(cwd, 'seobear.config.json'), JSON.stringify({ headers: { 'X-Key': 'v' } }));
   const mock = join(cwd, 'mock.js');
-  writeFileSync(mock, `const undici = require(${JSON.stringify(join(__dirname, '../../node_modules/undici'))}); const { fetch } = undici;
+  writeFileSync(mock, `const undici = require(${JSON.stringify(join(PROJECT, 'node_modules/undici'))}); const { fetch } = undici;
     undici.fetch = (url, init) => String(url).startsWith('https://api.indexnow.org') ? Promise.resolve(new Response('')) : fetch(url, init);`);
   try {
     const { code, stdout, stderr } = await runCli(['indexnow', '--sitemap', `${server.url}/index.xml`, '--limit', '2', '--format', 'json'],

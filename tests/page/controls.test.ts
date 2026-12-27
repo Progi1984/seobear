@@ -7,6 +7,7 @@ import { HttpClient } from '../../src/http/client';
 import { pageFrom } from '../helpers/page';
 import { startServer } from '../helpers/server';
 import { siteFrom } from '../helpers/site';
+import { atMost } from '../helpers/project';
 
 const NOTHING = { fakeButtons: [], unlabelled: [], unnamed: [] };
 
@@ -43,7 +44,7 @@ test('elements in one another do not take minutes', () => {
   for (const tag of ['div onclick="x()"', 'div role="button"']) {
     expect(pageFrom(`<body>${`<${tag}>`.repeat(10_000)}</body>`).controls).toMatchObject(tag.includes('role') ? { unnamed: { length: 10_000 } } : { fakeButtons: { length: 10_000 } });
   }
-  expect(Date.now() - start).toBeLessThan(10_000);
+  expect(Date.now() - start).toBeLessThan(atMost(10_000));
 });
 
 test('the main image is large and near the top', () => {

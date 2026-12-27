@@ -86,3 +86,24 @@ test('reports pages that Google did not index', async () => {
   ]);
   expect(report.stats.Indexed).toBe(1);
 });
+
+test('accepts a refresh token, and explains credentials it cannot use', async () => {
+  const sites = (credentials: object, fetchImpl: typeof fetch) =>
+    withEnv({ ...NO_GOOGLE, GSC_CREDENTIALS_JSON: JSON.stringify(credentials) }, () => new SearchConsole({ fetchImpl }).sites());
+  const { calls, fetchImpl } = fakeApi(({ url }) => (url.host === 'oauth2.googleapis.com' ? { access_token: 'abc' } : {}));
+  expect(await sites({ refresh_token: 'r', client_id: 'i', client_secret: 's' }, fetchImpl)).toEqual([]);
+  expect(Object.fromEntries(new URLSearchParams(calls[0].body))).toEqual({ grant_type: 'refresh_token', refresh_token: 'r', client_id: 'i', client_secret: 's' });
+
+  await expect(sites({ client_email: 'a@b.c', private_key: 'secret' }, fetchImpl)).rejects.toThrow('The private key of the Google service account is invalid');
+  await expect(sites({ type: 'external_account' }, fetchImpl)).rejects.toThrow('Unsupported Google credentials');
+  await withEnv({ ...NO_GOOGLE, GOOGLE_APPLICATION_CREDENTIALS: '/lost/key.json' }, () =>
+    expect(new SearchConsole().sites()).rejects.toThrow('Google credentials file not found: /lost/key.json'));
+});
+
+test('explains answers that are not what the API promises', async () => {
+  const sites = (response: Response) => token(() => new SearchConsole({ fetchImpl: fakeApi(() => response).fetchImpl }).sites());
+  await expect(sites(new Response('<html>', { status: 200 }))).rejects.toThrow('the answer is not JSON');
+  await expect(sites(new Response('', { status: 302, headers: { location: 'https://other.com/' } }))).rejects.toThrow('unexpected redirect');
+  await expect(sites(Response.json({ error: { message: 'User does not have sufficient permission' } }, { status: 403 }))).rejects.toThrow('answers 403: User does not have');
+  await expect(sites(new Response('<html>', { status: 404 }))).rejects.toThrow('answers 404: no detail');
+});

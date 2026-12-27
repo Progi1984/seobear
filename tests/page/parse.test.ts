@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { countWords, parsePage, robotsDirectives } from '../../src/page/parse';
 import { pageFrom } from '../helpers/page';
+import { atMost } from '../helpers/project';
 
 test('extracts links relative to <base> and drops non-HTTP ones', () => {
   const page = pageFrom(`<base href="https://example.com/dir/"><a href="a#x"> A <b>b</b></a><a href="mailto:x@y.z">m</a>
@@ -20,7 +21,7 @@ test('ignores scripts and separates blocks when counting words', () => {
   const start = Date.now();
   expect(countWords('déjà some words. '.repeat(20_000))).toBe(60_000);
   expect(countWords('{%'.repeat(100_000))).toBe(0);
-  expect(Date.now() - start).toBeLessThan(3000);
+  expect(Date.now() - start).toBeLessThan(atMost(3000));
 });
 
 test('does not mistake an SVG title for the page title', () => {

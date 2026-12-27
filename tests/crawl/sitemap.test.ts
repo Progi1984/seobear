@@ -5,7 +5,7 @@ import { DEFAULT_CRAWL_OPTIONS } from '../../src/crawl/crawler';
 import { auditSite } from '../../src/crawl/rules';
 import { lastmodDay, parseEntries, readSitemaps } from '../../src/crawl/sitemap';
 import { HttpClient } from '../../src/http/client';
-import { startServer } from '../helpers/server';
+import { fakeFetch, startServer } from '../helpers/server';
 import { siteFrom } from '../helpers/site';
 
 test('reads the date and the alternate versions of each URL', () => {
@@ -89,4 +89,22 @@ test('a page whose noindex is removed by JavaScript is not asked for in the site
   expect(missing()).toBe(2);
   [...site.pages.values()][1].server = { words: 1, noindex: true, schemaTypes: [] };
   expect(missing()).toBe(1);
+});
+
+test('only complains about the sitemaps that the site declares', async () => {
+  const xml = (...locations: string[]) => `<urlset>${locations.map((l) => `<url><loc>${l}</loc></url>`).join('')}</urlset>`;
+  const client = new HttpClient({ retries: 0, fetchImpl: fakeFetch({
+    'https://a.com/sitemap.xml': { status: 404 }, 'https://a.com/page.xml': { body: '<html>Not found</html>' }, 'https://a.com/paths.xml': { body: xml('/relative', 'https://a.com/ok') },
+    'https://a.com/huge.xml': { body: xml(...Array<string>(50_001).fill('https://a.com/ok')) }, 'https://a.com/cut.xml': { body: xml('https://a.com/ok') + ' '.repeat(61 * 1024 * 1024) },
+  }) });
+  const read = async (...files: string[]) => {
+    const { urls, errors } = await readSitemaps(client, files.map((f) => `https://a.com/${f}.xml`), 'https://a.com');
+    return { urls, errors: errors.map((e) => e.message) };
+  };
+  expect(await read()).toEqual({ urls: [], errors: [] });
+  expect(await read('sitemap', 'sitemap', 'page')).toEqual({ urls: [], errors: ['The sitemap answers 404', 'Not a valid XML sitemap'] });
+  expect(await read('paths')).toEqual({ urls: ['https://a.com/ok'], errors: ['Invalid URL in sitemap: /relative'] });
+  expect(await read('huge')).toEqual({ urls: ['https://a.com/ok'], errors: ['50001 URLs (limit 50000)'] });
+  expect(await read('cut')).toEqual({ urls: ['https://a.com/ok'], errors: ['The sitemap is too large and was only partly read'] });
+  expect((await read('down')).errors).toEqual(['Host not found: a.com']);
 });

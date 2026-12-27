@@ -38,6 +38,21 @@ jobs:
       - run: npm run build
       - run: node dist/index.js --version
 
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      # Fails below the limits of .c8rc.json.
+      - run: npm run coverage
+      - if: always()
+        run: npx c8 report --check-coverage=false --reporter=text-summary >> "$GITHUB_STEP_SUMMARY"
+
   action:
     runs-on: ubuntu-latest
     env:

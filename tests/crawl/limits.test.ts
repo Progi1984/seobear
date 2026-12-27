@@ -5,6 +5,7 @@ import { crawl, DEFAULT_CRAWL_OPTIONS, type CrawlOptions } from '../../src/crawl
 import { parseRobots } from '../../src/crawl/robots';
 import { parseSitemap } from '../../src/crawl/sitemap';
 import { HttpClient } from '../../src/http/client';
+import { atMost } from '../helpers/project';
 
 interface Answer {
   status?: number;
@@ -179,5 +180,5 @@ test('hostile files are read quickly', () => {
   const start = Date.now();
   parseRobots(`Disallow:${spaces}x${spaces}x`);
   for (const text of ['<loc>', '<!--', '<loc><![CDATA[', ']]> ']) parseSitemap(`<urlset>${text.repeat(200_000)}`);
-  expect(Date.now() - start).toBeLessThan(1000);
+  expect(Date.now() - start).toBeLessThan(atMost(1000));
 });

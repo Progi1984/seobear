@@ -9,6 +9,7 @@ import type { Page } from '../../src/page/parse';
 import { runCli } from '../helpers/cli';
 import { pageFrom } from '../helpers/page';
 import { siteFrom } from '../helpers/site';
+import { atMost } from '../helpers/project';
 
 const words = (seed: number, length = 300) => Array.from({ length }, (_, i) => `w${(seed * 7919 + i * i * 31 + i) % 5000}`);
 const text = (seed: number, length?: number) => words(seed, length).join(' ');
@@ -70,7 +71,7 @@ test('finds almost every pair, quickly', () => {
   const pages = Array.from({ length: 1000 }, (_, i) => page(`/${i}`, `${text(Math.floor(i / 2) + 1)}${i % 2 ? ' one two three four five six' : ''}`));
   const start = Date.now();
   expect(nearDuplicates(pages, 80).length).toBeGreaterThanOrEqual(495);
-  expect(Date.now() - start).toBeLessThan(10_000);
+  expect(Date.now() - start).toBeLessThan(atMost(10_000));
 });
 
 test('thousands of pages from one template are one group', () => {
@@ -78,14 +79,14 @@ test('thousands of pages from one template are one group', () => {
   const start = Date.now();
   const found = nearDuplicates(pages, 80);
   expect(found.map((g) => g.others.length)).toEqual([5999]);
-  expect(Date.now() - start).toBeLessThan(20_000);
+  expect(Date.now() - start).toBeLessThan(atMost(20_000));
 });
 
 test('pages that share half of their text stay fast', () => {
   const pages = Array.from({ length: 3000 }, (_, i) => page(`/${i}`, `${text(1, 150)} ${Array.from({ length: 150 }, (_, w) => `p${i}x${w}`).join(' ')}`));
   const start = Date.now();
   expect(nearDuplicates(pages, 80)).toEqual([]);
-  expect(Date.now() - start).toBeLessThan(20_000);
+  expect(Date.now() - start).toBeLessThan(atMost(20_000));
 });
 
 test('refuses a limit that means nothing', async () => {

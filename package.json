@@ -14,6 +14,7 @@
     "lint": "eslint . --max-warnings 0",
     "docs": "ts-node scripts/docs.ts",
     "test": "playwright test",
+    "coverage": "node -e \"fs.rmSync('coverage',{recursive:true,force:true})\" && tsc -p tests/tsconfig.coverage.json && c8 playwright test -c coverage/build",
     "prepack": "npm run build",
     "doctor:https": "ts-node index.ts doctor:https",
     "doctor:www": "ts-node index.ts doctor:www"
@@ -37,6 +38,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.61.0",
     "@types/node": "^25.9.3",
+    "c8": "^12.0.0",
     "eslint": "^10.17.0",
     "playwright": "^1.61.0",
     "ts-node": "^10.9.2",

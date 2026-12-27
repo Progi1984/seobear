@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { runCli } from './helpers/cli';
-import { startServer, type TestServer } from './helpers/server';
+import { runCli } from '../helpers/cli';
+import { startServer, type TestServer } from '../helpers/server';
 
 let server: TestServer;
 test.beforeAll(async () => {

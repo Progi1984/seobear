@@ -50,3 +50,28 @@ test('patterns are literal except for *', () => {
   expect(matchesPattern('https://a.com/*?x=1', 'https://a.com/b?x=1')).toBe(true);
   expect(matchesPattern('https://a.com/', 'https://aXcom/')).toBe(false);
 });
+
+test('accepts a complete file', () => {
+  const file = {
+    failOn: 'warning', thresholds: { titleMax: 70 }, headers: { Authorization: 'Bearer ${SEOBEAR_TEST_TOKEN}' },
+    blockTrackers: ['https://stats.a.com/*'], crawl: { maxPages: 10, exclude: ['*/tag/*'] },
+  };
+  process.env.SEOBEAR_TEST_TOKEN = 'secret';
+  try {
+    expect(load(file)).toMatchObject({ ...file, headers: { Authorization: 'Bearer secret' } });
+  } finally {
+    delete process.env.SEOBEAR_TEST_TOKEN;
+  }
+});
+
+test('checks the type of every option', () => {
+  const mistakes: [config: unknown, message: string][] = [
+    [[], 'expected an object'], [{ failOn: 'fatal' }, 'failOn must be one of'], [{ rules: [] }, 'rules must be an object'],
+    [{ thresholds: 3 }, 'thresholds must be an object'], [{ thresholds: { titel: 3 } }, 'unknown threshold "titel"'], [{ thresholds: { titleMax: -1 } }, 'positive number'],
+    [{ ignore: {} }, 'ignore must be an array'], [{ ignore: [{ page: 'x' }] }, 'needs a "rule" and/or a "url"'],
+    [{ headers: 'x' }, 'headers must be an object'], [{ headers: { a: 1 } }, 'header "a" must be a string'], [{ blockTrackers: 'x' }, 'blockTrackers must be a list'],
+    [{ crawl: 3 }, 'crawl must be an object'], [{ crawl: { maxPages: 1.5 } }, 'crawl.maxPages must be a positive integer'],
+    [{ crawl: { include: '/blog' } }, 'crawl.include must be a list'], [{ crawl: { pages: 3 } }, 'unknown option "crawl.pages"'],
+  ];
+  for (const [config, message] of mistakes) expect(() => load(config), JSON.stringify(config)).toThrow(message);
+});

@@ -48,6 +48,15 @@ pip install -r docs/requirements.txt
 npm run docs && properdocs serve
 ```
 
+## Run the tests
+
+```sh
+npm test
+npm run coverage
+```
+
+The coverage report is in `coverage/report/index.html`, and its limits in `.c8rc.json`.
+
 ## License
 
 [MIT](LICENSE)

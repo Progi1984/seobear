@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import dns from 'node:dns/promises';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -65,4 +66,22 @@ test('logs shows robots, their errors and the pages they miss', async () => {
   ]);
   writeFileSync(join(dir, 'bad.log'), 'nope\nnope');
   await expect(analyseLogs([join(dir, 'bad.log')], { verify: false }, config)).rejects.toThrow('Unknown log format');
+});
+
+test('logs unmasks robots that lie about who they are', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'seobear-')), 'access.log');
+  const line = (ip: string) => `${ip} - - [01/Jan/2026:00:00:00 +0000] "GET / HTTP/1.1" 200 1 "-" "Googlebot/2.1"`;
+  writeFileSync(file, ['1.1.1.1', '2.2.2.2', '3.3.3.3', '4.4.4.4', '5.5.5.5'].map(line).join('\n'));
+  const names: Record<string, string> = { '1.1.1.1': 'crawl-1.googlebot.com', '2.2.2.2': 'googlebot.com.evil.net', '3.3.3.3': 'forged.googlebot.com' };
+  const real = { reverse: dns.reverse, resolve4: dns.resolve4 };
+  const fail = (code: string) => Promise.reject(Object.assign(new Error(code), { code }));
+  // The third one controls its reverse DNS, but not the zone of Google. The DNS server does not answer for the last one.
+  dns.reverse = (ip) => (names[ip] ? Promise.resolve([names[ip]]) : fail(ip === '4.4.4.4' ? 'ENOTFOUND' : 'ETIMEOUT'));
+  dns.resolve4 = ((name: string) => Promise.resolve(name === 'crawl-1.googlebot.com' ? ['1.1.1.1'] : ['9.9.9.9'])) as typeof dns.resolve4;
+  try {
+    const report = await analyseLogs([file], { verify: true }, config);
+    expect(report.findings).toMatchObject([{ rule: 'log-fake-bot', details: ['2.2.2.2', '3.3.3.3', '4.4.4.4'] }]);
+  } finally {
+    Object.assign(dns, real);
+  }
 });

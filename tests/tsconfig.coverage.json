@@ -1,0 +1,10 @@
+{
+  // Everything compiled to JavaScript: Playwright and ts-node would each
+  // transpile the sources their own way, and coverage could not be merged.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../coverage/build",
+    "sourceMap": true
+  },
+  "include": ["../index.ts", "../src/**/*.ts", "./**/*.ts", "../playwright.config.ts"]
+}

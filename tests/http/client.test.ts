@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { HttpClient } from '../../src/http/client';
+import { HttpClient, type HttpError } from '../../src/http/client';
 import { CookieJar } from '../../src/http/cookies';
 import { credentialScope } from '../../src/utils/target';
 import { fakeFetch, startServer, type TestServer } from '../helpers/server';
@@ -147,4 +147,28 @@ test('never sends credentials in clear, unless the target is typed with http://'
   expect(await sentTo('http://a.com')).toEqual(['http://a.com/', 'https://a.com/']);
   expect(await sentTo('https://www.a.com', { withWww: true })).toEqual(['https://a.com/', 'https://www.a.com/']);
   expect(await sentTo('https://a.com:8443', { withWww: true })).toEqual(['https://a.com/', 'https://www.a.com/', 'https://a.com:8443/']);
+});
+
+test('refuses redirects that lead nowhere', async () => {
+  const request = (location: string, maxRedirects?: number) =>
+    new HttpClient({ maxRedirects, fetchImpl: fakeFetch({ 'https://a.com/': { location }, 'https://a.com/b': { location: '/c' } }) }).request('https://a.com/');
+  await expect(request('http://[')).rejects.toThrow('Invalid redirect target');
+  await expect(request('mailto:a@a.com')).rejects.toThrow('Unsupported redirect target');
+  await expect(request('/b', 1)).rejects.toThrow('More than 1 redirects');
+});
+
+test('names the cause of a failure, and only retries what may pass', async () => {
+  const failure = async (code: string) => {
+    let attempts = 0;
+    const fetchImpl = (async () => {
+      attempts++;
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code, message: `cause ${code}` } });
+    }) as unknown as typeof fetch;
+    const error = await new HttpClient({ retries: 1, retryDelayMs: 1, fetchImpl }).request('https://a.com/').catch((e: unknown) => e);
+    return [(error as HttpError).kind, (error as HttpError).message, attempts];
+  };
+  expect(await failure('ENOTFOUND')).toEqual(['dns', 'Host not found: a.com', 1]);
+  expect(await failure('CERT_HAS_EXPIRED')).toEqual(['tls', 'Invalid TLS certificate or handshake for a.com (CERT_HAS_EXPIRED)', 1]);
+  expect(await failure('ECONNREFUSED')).toEqual(['connection', 'Connection to a.com failed (ECONNREFUSED)', 2]);
+  expect(await failure('EOTHER')).toEqual(['network', 'cause EOTHER', 2]);
 });
