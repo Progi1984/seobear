@@ -33,6 +33,7 @@
   "devDependencies": {
     "@playwright/test": "^1.61.0",
     "@types/node": "^25.9.3",
+    "playwright": "^1.61.0",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3"
   },
@@ -45,5 +46,17 @@
   ],
   "engines": {
     "node": ">=20.19.0"
+  },
+  "peerDependencies": {
+    "lighthouse": ">=12",
+    "playwright": ">=1.40"
+  },
+  "peerDependenciesMeta": {
+    "lighthouse": {
+      "optional": true
+    },
+    "playwright": {
+      "optional": true
+    }
   }
 }

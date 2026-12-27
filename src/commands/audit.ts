@@ -1,8 +1,8 @@
 import type { Config } from '../core/config';
 import { createReport, toFindings } from '../core/report';
 import type { Finding, Report } from '../core/types';
-import { HttpError, type HttpClient } from '../http/client';
-import { parsePage } from '../page/parse';
+import type { PageLoader } from '../crawl/crawler';
+import { HttpError } from '../http/client';
 import { auditPage, UNREACHABLE } from '../page/rules';
 import { siteDefect } from './doctorHttps';
 
@@ -13,7 +13,7 @@ export interface AuditResult {
 }
 
 /** Audits individual pages, without crawling. */
-export async function audit(urls: URL[], config: Config, clientFor: (url: URL) => HttpClient): Promise<AuditResult> {
+export async function audit(urls: URL[], config: Config, loadPage: PageLoader): Promise<AuditResult> {
   const pages = [];
   const unreachable: Finding[] = [];
   const failures: string[] = [];
@@ -21,7 +21,7 @@ export async function audit(urls: URL[], config: Config, clientFor: (url: URL) =
   let origin: string | undefined;
   for (const url of urls) {
     try {
-      const page = parsePage(await clientFor(url).request(url.href));
+      const page = await loadPage(url.href);
       pages.push(page);
       if (url === urls[0]) origin = new URL(page.url).origin;
     } catch (error) {

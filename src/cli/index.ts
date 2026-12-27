@@ -1,4 +1,5 @@
 import { Command, CommanderError, Option } from 'commander';
+import { lighthouse } from '../browser/lighthouse';
 import { audit } from '../commands/audit';
 import { crawlCommand } from '../commands/crawl';
 import { diff } from '../commands/diff';
@@ -9,21 +10,26 @@ import { ALL_RULES } from '../core/registry';
 import type { Report } from '../core/types';
 import { EXIT_ERROR, EXIT_FAILED, EXIT_OK } from '../utils/exitCodes';
 import { err, ko, ok } from '../utils/output';
-import { credentialScope, parseTarget } from '../utils/target';
+import { credentialScope, parseTarget, UsageError } from '../utils/target';
 import { VERSION } from '../utils/version';
 import {
   crawlOptions,
   crawlProgress,
   createClient,
+  nonNegativeInt,
+  positiveInt,
   publish,
   readConfig,
   validateReportOptions,
   withBaselineOption,
   withCrawlOptions,
+  withLoader,
   withNetworkOptions,
+  withRenderOption,
   withReportOptions,
   type CrawlFlags,
   type NetworkOptions,
+  type RenderFlag,
   type ReportOptions,
 } from './options';
 
@@ -31,6 +37,15 @@ import {
 function doctorClient(domain: string, options: NetworkOptions) {
   const target = parseTarget(domain);
   return createClient(options, target, undefined, credentialScope(target, { withWww: true }));
+}
+
+interface LighthouseFlags {
+  runs: number;
+  desktop?: boolean;
+  minPerformance?: number;
+  minAccessibility?: number;
+  minBestPractices?: number;
+  minSeo?: number;
 }
 
 function reportDoctor(domain: string, result: DoctorResult): void {
@@ -70,30 +85,61 @@ export function buildProgram(): Command {
 
   withBaselineOption(
     withReportOptions(
-      withNetworkOptions(program.command('audit <urls...>').description('Audit one or more pages, without crawling')),
+      withRenderOption(
+        withNetworkOptions(program.command('audit <urls...>').description('Audit one or more pages, without crawling')),
+      ),
     ),
-  ).action(async (inputs: string[], options: NetworkOptions & ReportOptions) => {
+  ).action(async (inputs: string[], options: NetworkOptions & ReportOptions & RenderFlag) => {
     validateReportOptions(options);
     const config = readConfig(options);
     const urls = inputs.map((input) => parseTarget(input));
-    const { report, failures } = await audit(urls, config, (url) => createClient(options, url, config));
+    if (new Set(urls.map((url) => url.host)).size > 1 && (options.auth || options.header)) {
+      throw new UsageError('--auth and --header need all URLs to be on the same host');
+    }
+    const { report, failures } = await withLoader(options, urls[0], config, (_, loadPage) => audit(urls, config, loadPage));
     publishAudit(report, failures, options, config);
   });
 
   withBaselineOption(
     withReportOptions(
       withCrawlOptions(
-        withNetworkOptions(program.command('crawl <url>').description('Crawl a site and audit every page, link and sitemap')),
+        withRenderOption(
+          withNetworkOptions(program.command('crawl <url>').description('Crawl a site and audit every page, link and sitemap')),
+        ),
       ),
     ),
-  ).action(async (input: string, options: NetworkOptions & ReportOptions & CrawlFlags) => {
+  ).action(async (input: string, options: NetworkOptions & ReportOptions & CrawlFlags & RenderFlag) => {
     validateReportOptions(options);
     const config = readConfig(options);
     const start = parseTarget(input);
     const { onProgress, clear } = crawlProgress();
-    const client = createClient(options, start, config);
-    const report = await crawlCommand(start, crawlOptions(options, config), config, { client, onProgress }).finally(clear);
+    const report = await withLoader(options, start, config, (client, loadPage) =>
+      crawlCommand(start, crawlOptions(options, config), config, { client, loadPage, onProgress }),
+    ).finally(clear);
     publish(report, options, config);
+  });
+
+  withReportOptions(
+    program
+      .command('lighthouse <urls...>')
+      .description('Measure pages with Lighthouse (needs Lighthouse and Chrome)')
+      .option('--runs <n>', 'runs per page, the median one is kept', positiveInt, 3)
+      .option('--desktop', 'emulate a desktop instead of a phone')
+      .option('--min-performance <score>', 'fail below this score', nonNegativeInt)
+      .option('--min-accessibility <score>', 'fail below this score', nonNegativeInt)
+      .option('--min-best-practices <score>', 'fail below this score', nonNegativeInt)
+      .option('--min-seo <score>', 'fail below this score', nonNegativeInt),
+  ).action(async (inputs: string[], options: ReportOptions & LighthouseFlags) => {
+    validateReportOptions(options);
+    const config = readConfig(options);
+    const minimum = {
+      performance: options.minPerformance,
+      accessibility: options.minAccessibility,
+      'best-practices': options.minBestPractices,
+      seo: options.minSeo,
+    };
+    const urls = inputs.map((input) => parseTarget(input));
+    publish(await lighthouse(urls, { runs: options.runs, desktop: options.desktop ?? false, minimum }, config), options, config);
   });
 
   withReportOptions(
