@@ -1,0 +1,69 @@
+import type { Command } from 'commander';
+import { Crux, cruxReport } from '../api/crux';
+import { periods, SearchConsole, siteProperty } from '../api/searchConsole';
+import { crawlCommand } from '../commands/crawl';
+import { planReport } from '../commands/plan';
+import { readReport } from '../core/baseline';
+import type { Config } from '../core/config';
+import type { Finding, Report } from '../core/types';
+import { bareHost, parseTarget, UsageError } from '../utils/target';
+import {
+  crawlOptions, crawlProgress, positiveInt, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
+  type CrawlFlags, type NetworkOptions, type RenderFlag, type ReportOptions, type TrackerFlag,
+} from './options';
+import { runReport } from './search';
+
+export type SiteFlags = ReportOptions & CrawlFlags & NetworkOptions & RenderFlag & TrackerFlag;
+
+export const withSiteOptions = (command: Command) => withReportOptions(withCrawlOptions(withRenderOption(withNetworkOptions(command))));
+
+/** Report of a previous crawl, that must be about the same site. */
+function savedCrawl(file: string, input: string): Report {
+  const report = readReport(file);
+  if (report.command !== 'crawl') throw new UsageError(`${file} is not the JSON report of the crawl command`);
+  const { host } = parseTarget(input);
+  // The start page may redirect to another host.
+  const hosts = [report.target, String(report.data?.origin)].filter((url) => URL.canParse(url)).map((url) => bareHost(new URL(url).host));
+  if (!hosts.includes(bareHost(host))) throw new UsageError(`${file} is the crawl of ${report.target}, not of ${host}`);
+  return report;
+}
+
+async function newCrawl(input: string, flags: SiteFlags, config: Config): Promise<Report> {
+  const start = parseTarget(input);
+  const { onProgress, clear } = crawlProgress();
+  return withLoader(flags, start, config, (client, loadPage) =>
+    crawlCommand(start, crawlOptions(flags, config), config, { client, loadPage, onProgress })).finally(clear);
+}
+
+/** Core Web Vitals of the host that was crawled. The crawl is not lost when they cannot be read. */
+export async function fieldData(crux: Crux, origin: string, config: Config): Promise<{ vitals?: Finding[]; vitalsStatus?: string; failures?: string[] }> {
+  try {
+    const report = await cruxReport(crux, [parseTarget(origin)], { origin: true, history: false }, config);
+    const vitals = report.findings.filter((f) => f.severity !== 'info');
+    const status = !report.table?.rows.length ? 'not enough visitors to have data' : vitals.length ? `${vitals.length} to improve` : 'good';
+    return { vitals, vitalsStatus: `${status} (${origin})` };
+  } catch (error) {
+    return { failures: [(error as Error).message] };
+  }
+}
+
+export function registerInsightCommands(program: Command): void {
+  withSiteOptions(
+    program
+      .command('plan <url>')
+      .description('What to fix first: crawl, weighted by the traffic of each page and the work needed')
+      .option('--crawl <report.json>', 'use the JSON report of a previous crawl')
+      .option('--gsc <property>', 'weight pages with Search Console, and add ranking opportunities')
+      .option('--crux', 'add the Core Web Vitals of real visitors')
+      .option('--limit <n>', 'actions to display', positiveInt, 20),
+  ).action((url: string, o: SiteFlags & { crawl?: string; gsc?: string; crux?: boolean; limit: number }) =>
+    runReport(o, async (config) => {
+      // Files and credentials first: a mistake must not waste a crawl.
+      const saved = o.crawl ? savedCrawl(o.crawl, url) : undefined;
+      const crux = o.crux ? new Crux() : undefined;
+      const traffic = o.gsc ? await new SearchConsole().query(siteProperty(o.gsc), periods(28).current, ['page']) : undefined;
+      const crawl = saved ?? await newCrawl(url, o, config);
+      const field = crux ? await fieldData(crux, String(crawl.data?.origin ?? crawl.target), config) : {};
+      return planReport({ crawl, traffic, ...field }, o.limit, config);
+    }));
+}

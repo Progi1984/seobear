@@ -220,7 +220,9 @@ function renderCsv(report: Report): string {
 const toJson = (value: unknown) =>
   JSON.stringify(value, null, 2).replace(/[\u007f-\u009f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) + '\n';
 
-export function render(report: Report, format: Format, rules: RuleMeta[]): string {
+export function render(full: Report, format: Format, rules: RuleMeta[]): string {
+  // The table of a plan already lists its findings, in a better order.
+  const report = full.command === 'plan' && ['console', 'markdown', 'html'].includes(format) ? { ...full, findings: [] } : full;
   switch (format) {
     case 'console': return renderConsole(report);
     case 'json': return toJson(report);

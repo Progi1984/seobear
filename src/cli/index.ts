@@ -13,6 +13,7 @@ import { EXIT_ERROR, EXIT_FAILED, EXIT_OK } from '../utils/exitCodes';
 import { err, ko, ok, warn } from '../utils/output';
 import { credentialScope, parseTarget } from '../utils/target';
 import { VERSION } from '../utils/version';
+import { registerInsightCommands } from './insight';
 import {
   checkSingleHost,
   crawlOptions,
@@ -168,6 +169,7 @@ export function buildProgram(): Command {
   registerSearchCommands(program);
   registerDataCommands(program);
   registerTrackingCommands(program);
+  registerInsightCommands(program);
 
   program
     .command('rules')
