@@ -5,6 +5,7 @@ import { createReport } from '../core/report';
 import type { Report } from '../core/types';
 import type { HttpClient } from '../http/client';
 import { siteDomain } from '../utils/domain';
+import { isNonEmpty } from '../utils/group';
 import { UsageError } from '../utils/target';
 import { readSourcePages } from './sourcePages';
 
@@ -77,6 +78,7 @@ export function readVisibility(reports: Report[]): Visibility {
     }
     return data as VisibilityData;
   });
+  if (!isNonEmpty(all)) throw new UsageError('No report to read');
   if (new Set(all.map((d) => `${d.brand.trim().toLowerCase()}\n${d.site}`)).size > 1) throw new UsageError('The reports are about different brands');
   const answers = all.flatMap((d) => d.answers);
   const readable = answers.filter(isAnswer);
@@ -166,7 +168,7 @@ export async function aiSources(reports: Report[], options: SourcesOptions, conf
     table: {
       columns: ['site', 'without you', 'answers', 'assistants', ...(options.check ? ['names you'] : []), 'page to look at first'],
       rows: sites.slice(0, options.limit).map((s) => [
-        s.host, s.withoutBrand, s.answers, s.assistants.length, ...(options.check ? [presence(s)] : []), s.pages[0].url,
+        s.host, s.withoutBrand, s.answers, s.assistants.length, ...(options.check ? [presence(s)] : []), s.pages[0]?.url ?? '-',
       ]),
     },
     data: { sites },

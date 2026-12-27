@@ -21,7 +21,7 @@ import { readPages } from '../crawl/readPages';
 import { draftFiles, readDraft } from '../page/draft';
 import { hasWords } from '../page/keyword';
 import { EXIT_ERROR } from '../utils/exitCodes';
-import { groupBy } from '../utils/group';
+import { groupBy, isNonEmpty, type NonEmpty } from '../utils/group';
 import { err, stripControl } from '../utils/output';
 import { bareHost, parseTarget, UsageError } from '../utils/target';
 import {
@@ -77,6 +77,7 @@ async function withSite<T>(input: string, flags: SiteFlags, config: Config, task
 /** Runs a task on pages of a single host, with the network options. */
 async function onPages(urls: string[], flags: NetworkOptions & RenderFlag & TrackerFlag, config: Config, task: (urls: string[], loadPage: PageLoader) => Promise<Report>) {
   const targets = urls.map((u) => parseTarget(u));
+  if (!isNonEmpty(targets)) throw new UsageError('No URL to read');
   if (new Set(targets.map((t) => t.host)).size > 1) throw new UsageError('All URLs must be on the same host');
   return withLoader(flags, targets[0], config, (_, loadPage) => task(targets.map((t) => t.href), loadPage));
 }
@@ -193,7 +194,7 @@ export function registerInsightCommands(program: Command): void {
       .option('--site', 'crawl the site from the URL and score every page')
       .option('--min-score <n>', 'fail when a page scores less, up to 100', percentage)
       .option('--limit <n>', 'rows to display', positiveInt, 50),
-  ).action((urls: string[], o: SiteFlags & { site?: boolean; minScore?: number; limit: number }) =>
+  ).action((urls: NonEmpty<string>, o: SiteFlags & { site?: boolean; minScore?: number; limit: number }) =>
     runReport(o, async (config) => {
       if (!o.site && o.resume) throw new UsageError('--resume needs --site');
       if (!o.site) return onPages(urls, o, config, (list, loadPage) => citabilityOf(list, loadPage, o, config));

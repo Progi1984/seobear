@@ -16,8 +16,9 @@ export function phrases(text: string): Set<string> {
   for (let size = 1; size <= 3; size++) {
     for (let i = 0; i + size <= list.length; i++) {
       const slice = list.slice(i, i + size);
-      if (STOP_WORDS.has(slice[0]) || STOP_WORDS.has(slice[size - 1])) continue;
-      if (size === 1 && (slice[0].length < 4 || /^\d+$/.test(slice[0]))) continue;
+      const [first = '', last = first] = [slice[0], slice.at(-1)];
+      if (STOP_WORDS.has(first) || STOP_WORDS.has(last)) continue;
+      if (size === 1 && (first.length < 4 || /^\d+$/.test(first))) continue;
       found.add(slice.join(' '));
     }
   }
@@ -82,6 +83,6 @@ export function contentGap(own: Site, competitors: Site[], options: { limit: num
       ...(own.truncated ? { 'To check': 'your site was only partly read, some of these topics may be on it (--max-pages)' } : {}),
       ...Object.fromEntries(competitors.map((c) => [`Pages read on ${new URL(c.origin).host}`, livePages(c).length])),
     },
-    table: { columns: ['topic', 'competitors', 'pages', 'example'], rows: kept.map(([, g]) => [g.label, g.hosts.size, g.urls.length, g.urls[0]]) },
+    table: { columns: ['topic', 'competitors', 'pages', 'example'], rows: kept.map(([, g]) => [g.label, g.hosts.size, g.urls.length, g.urls[0] ?? '-']) },
   }, config);
 }

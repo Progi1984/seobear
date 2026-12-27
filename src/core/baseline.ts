@@ -201,7 +201,7 @@ export function compareReports(before: Report, after: Report): Comparison {
     } else {
       const keys = keysOf(finding);
       isKnown = keys.some((key) => knownKeys.has(key));
-      fresh = details.filter((_, i) => !knownKeys.has(keys[i]));
+      fresh = details.filter((_, i) => !knownKeys.has(keys[i] ?? ''));
       more = Math.max(0, countIn(finding) - (counts.get(placeOf(finding)) ?? 0));
     }
     if (isHostOnly(finding)) {

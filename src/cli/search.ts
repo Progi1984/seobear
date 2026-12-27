@@ -12,6 +12,7 @@ import type { Config } from '../core/config';
 import type { Report } from '../core/types';
 import { readSitemaps } from '../crawl/sitemap';
 import { EXIT_ERROR } from '../utils/exitCodes';
+import { isNonEmpty } from '../utils/group';
 import { err, warn } from '../utils/output';
 import { parseTarget, UsageError } from '../utils/target';
 import {
@@ -60,7 +61,7 @@ async function collectUrls(urls: string[], options: UrlSource, config: Config) {
   if (options.sitemap) {
     const target = parseTarget(options.sitemap);
     const { urls: found, errors, files } = await readSitemaps(createClient({ timeout: 15_000 }, target, config), [target.href], target.origin);
-    if (!found.length) throw new UsageError(`No URL in ${options.sitemap}${errors.length ? `: ${errors[0].message}` : ''}`);
+    if (!found.length) throw new UsageError(`No URL in ${options.sitemap}${errors[0] ? `: ${errors[0].message}` : ''}`);
     for (const { url, message } of errors) {
       if (files.includes(url)) warn(`${url}: ${message}`);
       else failures.push(`${url}: ${message}`);
@@ -192,6 +193,7 @@ export function registerSearchCommands(program: Command): void {
       const key = requireEnv('INDEXNOW_KEY', 'Choose a key and publish it at https://<site>/<key>.txt.');
       const source = await collectUrls(urls, o, config);
       const targets = source.urls.map((u) => new URL(u));
+      if (!isNonEmpty(targets)) throw new UsageError('No URL to submit');
       return source.complete(await indexNow(targets, key, createClient({ timeout: 15_000 }, targets[0], config), config));
     }),
   );

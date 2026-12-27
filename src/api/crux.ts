@@ -3,13 +3,13 @@ import { createReport, toFindings } from '../core/report';
 import type { Finding, Report, RuleMeta, Severity } from '../core/types';
 import { ApiClient, forEachTolerant, requireEnv, type ApiOptions } from './request';
 
-export const CRUX_RULES: RuleMeta[] = [
+export const CRUX_RULES = [
   { id: 'crux-poor', severity: 'error', category: 'performance', description: 'Core Web Vitals of real users must not be "poor"' },
   { id: 'crux-needs-improvement', severity: 'warning', category: 'performance', description: 'Core Web Vitals of real users should be "good"' },
   { id: 'crux-no-data', severity: 'info', category: 'performance', description: 'Not enough Chrome visitors to publish field data' },
   { id: 'crux-regression', severity: 'warning', category: 'performance', description: 'Core Web Vitals must not get worse over time' },
-];
-const rule = (id: string) => CRUX_RULES.find((r) => r.id === id)!;
+] as const satisfies readonly RuleMeta[];
+const rule = (id: (typeof CRUX_RULES)[number]['id']) => CRUX_RULES.find((r) => r.id === id)!;
 
 interface Metric {
   label: string;
@@ -107,7 +107,7 @@ export async function cruxReport(crux: Crux, urls: URL[], options: CruxOptions, 
         );
         findings.push(...found.map((f) => (severity ? { ...f, severity } : f)));
       }
-      const first = series[0];
+      const first = series[0] ?? value;
       if (options.history && metric.core && value > first * 1.2 && value - first > metric.good * 0.1) {
         findings.push(...toFindings(rule('crux-regression'), `${metric.label} went from ${show(first)} to ${show(value)}`, name, config));
       }

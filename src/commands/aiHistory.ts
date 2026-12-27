@@ -4,10 +4,11 @@ import type { Config } from '../core/config';
 import { createReport, toFindings } from '../core/report';
 import type { Finding, Report, RuleMeta } from '../core/types';
 import { UsageError } from '../utils/target';
+import { groupBy, isNonEmpty } from '../utils/group';
 
-export const AI_HISTORY_RULES: RuleMeta[] = [
+export const AI_HISTORY_RULES = [
   { id: 'ai-visibility-drop', severity: 'warning', category: 'ai', description: 'An AI assistant mentions or cites the brand clearly less often than before' },
-];
+] as const satisfies readonly RuleMeta[];
 
 interface Count {
   answers: number;
@@ -134,7 +135,7 @@ export function compareRuns(past: AiRun[], last: AiRun, measure: Measure, tests 
   let foundBefore = 0;
   let variance = 0;
   for (const [id, current] of Object.entries(last.questions)) {
-    const counts = reference.flatMap((r) => (Object.hasOwn(r.questions, id) ? [r.questions[id]] : []));
+    const counts = reference.flatMap((r) => (Object.hasOwn(r.questions, id) ? (r.questions[id] ?? []) : []));
     if (!counts.length) continue;
     const n1 = current.answers;
     const n0 = counts.reduce((sum, c) => sum + c.answers, 0);
@@ -166,13 +167,7 @@ interface Compared {
 }
 /** Runs of each assistant, oldest first, each one compared with those before it. */
 function compareAll(runs: AiRun[]): Compared[][] {
-  const groups = new Map<string, AiRun[]>();
-  for (const run of runs) {
-    const key = `${subjectOf(run)}\n${run.assistant}`;
-    const list = groups.get(key);
-    if (list) list.push(run);
-    else groups.set(key, [run]);
-  }
+  const groups = groupBy(runs, (run) => `${subjectOf(run)}\n${run.assistant}`);
   /** The more comparisons in a run, the more often chance alone would raise an alert. */
   const testsWith = (run: AiRun) =>
     MEASURES.length * new Set(runs.filter((r) => subjectOf(r) === subjectOf(run) && isSameTime(r, run)).map((r) => r.assistant)).size;
@@ -211,7 +206,7 @@ export function recordRuns(report: Report, file: string, config: Config, now = n
 
 export function aiTrend(file: string, config: Config): Report {
   const runs = readRuns(file);
-  if (!runs.length) throw new UsageError(`${file} has no run: create it with ai:visibility --history ${file}`);
+  if (!isNonEmpty(runs)) throw new UsageError(`${file} has no run: create it with ai:visibility --history ${file}`);
   const groups = compareAll(runs);
   const minute = (date: string) => new Date(date).toISOString().slice(0, 16).replace('T', ' ');
   return createReport({

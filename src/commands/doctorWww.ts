@@ -1,6 +1,7 @@
 import { HttpClient, HttpError, type HttpResult } from '../http/client';
 import { bareHost, parseHttpTarget } from '../utils/target';
 import { siteDefect, type DoctorResult } from './doctorHttps';
+import { isNonEmpty } from '../utils/group';
 
 export type WwwPreference = 'any' | 'www' | 'apex';
 
@@ -35,10 +36,9 @@ export async function checkWwwRedirect(
 
   const [apex, www] = [visits[0].response, visits[1].response];
   const reached = [apex, www].filter((r) => r !== null);
-  if (reached.length === 0) throw new HttpError('dns', `Host not found: ${apexHost}`, target.href);
+  if (!isNonEmpty(reached)) throw new HttpError('dns', `Host not found: ${apexHost}`, target.href);
 
-  const finalUrl = reached[0].url;
-  const status = reached[0].status;
+  const { url: finalUrl, status } = reached[0];
   const fail = (message: string): DoctorResult => ({ success: false, message, finalUrl, status });
 
   const broken = reached.find((r) => r.status >= 400);
@@ -47,15 +47,14 @@ export async function checkWwwRedirect(
   const hosts = [...new Set(reached.map((r) => new URL(r.url).host))];
   if (hosts.length > 1) return fail(`www and non-www are both served: ${hosts.join(', ')}`);
 
-  const [host] = hosts;
   if (bareHost(new URL(finalUrl).hostname) !== bareHost(target.hostname)) {
     return fail(`redirects to another domain (final: ${finalUrl})`);
   }
-  const isWww = host.startsWith('www.');
+  const isWww = new URL(finalUrl).host.startsWith('www.');
   if (prefer === 'www' && !isWww) return fail(`non-www does NOT redirect to www (final: ${finalUrl})`);
   if (prefer === 'apex' && isWww) return fail(`www does NOT redirect to non-www (final: ${finalUrl})`);
 
   const missing = apex === null ? apexHost : www === null ? `www.${apexHost}` : '';
   const note = missing ? `, ${missing} does not resolve` : '';
-  return { success: true, message: `single canonical host: ${host}${note}`, finalUrl, status };
+  return { success: true, message: `single canonical host: ${new URL(finalUrl).host}${note}`, finalUrl, status };
 }

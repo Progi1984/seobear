@@ -27,7 +27,7 @@ export function isValidHreflang(code: string): boolean {
   if (code.toLowerCase() === 'x-default') return true;
   const match = /^([a-z]{2,3})(?:-([a-z]{4}))?(?:-([a-z]{2}))?$/i.exec(code);
   if (!match) return false;
-  const [, language, , region] = match;
+  const [, language = '', , region] = match;
   // "UK" is an alias that search engines reject: the ISO code is GB.
   return Boolean(languages.of(language)) && (!region || (region.toUpperCase() !== 'UK' && Boolean(regions.of(region.toUpperCase()))));
 }
@@ -73,8 +73,9 @@ export const PAGE_RULES: PageRule[] = [
     description: 'The canonical URL must be a valid absolute URL',
     check: (p) => {
       if (!p.canonicals.length) return undefined;
-      if (!p.canonical) return `Invalid canonical URL "${p.canonicals[0]}"`;
-      return /^https?:\/\//i.test(p.canonicals[0]) ? undefined : `Relative canonical URL "${p.canonicals[0]}"`;
+      const [canonical = ''] = p.canonicals;
+      if (!p.canonical) return `Invalid canonical URL "${canonical}"`;
+      return /^https?:\/\//i.test(canonical) ? undefined : `Relative canonical URL "${canonical}"`;
     },
   },
   {
@@ -130,9 +131,10 @@ export const PAGE_RULES: PageRule[] = [
     id: 'title-length', severity: 'warning', category: 'content',
     description: 'The title should fit in search results',
     check: (p, t) => {
-      const length = [...(p.titles[0] ?? '')].length;
+      const [title = ''] = p.titles;
+      const { length } = [...title];
       if (!length || (length >= t.titleMin && length <= t.titleMax)) return undefined;
-      return { message: `Title is ${length} characters long (expected ${t.titleMin}-${t.titleMax})`, details: [p.titles[0]] };
+      return { message: `Title is ${length} characters long (expected ${t.titleMin}-${t.titleMax})`, details: [title] };
     },
   },
   {

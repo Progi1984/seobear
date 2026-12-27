@@ -72,7 +72,7 @@ function trackerPatterns(value: string): string[] {
   const pattern = value.trim();
   if (pattern.startsWith('*')) return [pattern];
   if (pattern.startsWith('/')) return [`*://*${pattern}`];
-  const [scheme, address] = pattern.includes('://') ? pattern.split(/(?<=:\/\/)/, 2) : ['', pattern];
+  const [scheme = '', address = ''] = pattern.includes('://') ? pattern.split(/(?<=:\/\/)/, 2) : ['', pattern];
   const isHost = !/[/*]/.test(address.replace(/\/$/, ''));
   const full = isHost ? `${address.replace(/\/$/, '')}/*` : address;
   return scheme ? [`${scheme}${full}`] : [`*://${full}`, `*://*.${full}`];
@@ -173,12 +173,12 @@ export function loadConfig(file: string | undefined, knownRules: ReadonlySet<str
 
 /** `*` matches anything; the rest is literal. */
 export function matchesPattern(pattern: string, value: string): boolean {
-  const parts = pattern.split('*');
-  if (parts.length === 1) return pattern === value;
-  const last = parts.pop()!;
-  if (!value.startsWith(parts[0])) return false;
-  let position = parts[0].length;
-  for (const part of parts.slice(1)) {
+  const [first = '', ...parts] = pattern.split('*');
+  const last = parts.pop();
+  if (last === undefined) return pattern === value;
+  if (!value.startsWith(first)) return false;
+  let position = first.length;
+  for (const part of parts) {
     const index = value.indexOf(part, position);
     if (index === -1) return false;
     position = index + part.length;

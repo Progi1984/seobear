@@ -69,15 +69,15 @@ function groupsFor(robots: Robots, agent: string): Group[] {
 /** Linear wildcard matching: a RegExp built from "*" sequences could backtrack for ever. */
 function matches(pattern: string, path: string): boolean {
   const anchored = pattern.endsWith('$');
-  const parts = (anchored ? pattern.slice(0, -1) : pattern).split('*');
-  if (!path.startsWith(parts[0])) return false;
-  let position = parts[0].length;
-  for (let i = 1; i < parts.length; i++) {
+  const [first = '', ...parts] = (anchored ? pattern.slice(0, -1) : pattern).split('*');
+  if (!path.startsWith(first)) return false;
+  let position = first.length;
+  for (const [i, part] of parts.entries()) {
     const last = i === parts.length - 1;
-    if (last && anchored) return path.length - parts[i].length >= position && path.endsWith(parts[i]);
-    const index = path.indexOf(parts[i], position);
+    if (last && anchored) return path.length - part.length >= position && path.endsWith(part);
+    const index = path.indexOf(part, position);
     if (index === -1) return false;
-    position = index + parts[i].length;
+    position = index + part.length;
   }
   return !anchored || position === path.length;
 }

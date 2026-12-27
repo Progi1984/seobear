@@ -4,9 +4,9 @@ import type { Finding, Report, RuleMeta } from '../core/types';
 import { forEachTolerant } from './request';
 import { byPage, siteProperty, type Row, type SearchConsole } from './searchConsole';
 
-export const DECAY_RULES: RuleMeta[] = [
+export const DECAY_RULES = [
   { id: 'content-decay', severity: 'warning', category: 'search', description: 'Pages that keep losing clicks need an update' },
-];
+] as const satisfies readonly RuleMeta[];
 
 /** Search Console keeps 16 months, so the first of 16 complete ones would be partly erased. */
 export const MAX_MONTHS = 15;
@@ -114,7 +114,7 @@ function analyse(rows: (Row | undefined)[], known: boolean[], options: DecayOpti
   const isBack = latest > recent.clicks && latest >= best.clicks * (1 - options.dropPercent / 100);
   const status = known.slice(last).every(Boolean) && (isRising || isBack) ? 'recovering'
     : lastYear && recent.clicks >= lastYear.clicks * SAME_YEAR ? 'same as last year' : 'declining';
-  const url = rows.filter((r) => r).at(-1)!.keys[0];
+  const url = rows.filter((r) => r).at(-1)!.keys[0]!;
   return { url, status, best, lastYear, recent, loss: Math.round(loss), clicks: rows.map((r, i) => (known[i] ? (r?.clicks ?? 0) : null)) };
 }
 
@@ -130,15 +130,15 @@ export async function contentDecay(gsc: SearchConsole, input: string, options: D
   const known = months.map(() => false);
   const history = new Map<string, (Row | undefined)[]>();
   // One month at a time: the API has a limit on parallel requests for each site. The last ones matter most.
-  const failures = await forEachTolerant([...months.keys()].reverse(), 1, (i) => months[i].startDate.slice(0, 7), async (i) => {
-    for (const [key, row] of byPage(await gsc.query(property, months[i], ['page']))) {
+  const failures = await forEachTolerant([...months.entries()].reverse(), 1, ([, month]) => month.startDate.slice(0, 7), async ([i, month]) => {
+    for (const [key, row] of byPage(await gsc.query(property, month, ['page']))) {
       const rows = history.get(key) ?? Array<Row | undefined>(months.length).fill(undefined);
       rows[i] = row;
       history.set(key, rows);
     }
     known[i] = true;
   });
-  if (!history.size) throw new Error(`Search Console has no data for ${property} from ${months[0].startDate} to ${months.at(-1)!.endDate}`);
+  if (!history.size) throw new Error(`Search Console has no data for ${property} from ${months[0]!.startDate} to ${months.at(-1)!.endDate}`);
   if (!known.slice(-WINDOW).some(Boolean)) throw new Error(`The last ${WINDOW} months could not be read: ${failures[0]}`);
   // Before the first data, the property did not exist: these are not months without visitors.
   const first = months.findIndex((_, i) => [...history.values()].some((rows) => rows[i]));
@@ -152,7 +152,7 @@ export async function contentDecay(gsc: SearchConsole, input: string, options: D
     command: 'gsc:decay', target: property,
     findings: withStatus('declining').flatMap((page): Finding[] => toFindings(DECAY_RULES[0], describe(page), page.url, config)),
     stats: {
-      Period: `${months[first].startDate} to ${months.at(-1)!.endDate}`,
+      Period: `${months[first]!.startDate} to ${months.at(-1)!.endDate}`,
       'Pages analysed': history.size,
       'Declining pages': withStatus('declining').length,
       Recovering: withStatus('recovering').length,

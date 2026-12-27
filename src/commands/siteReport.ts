@@ -64,8 +64,8 @@ const section = (title: string, intro: string, { stats, table, failures }: Repor
 
 /** Without Search Console, these columns would be empty. */
 const withoutTraffic = (table: Table): Table => {
-  const kept = table.columns.flatMap((c, i) => (c === 'impressions' || c === 'possible clicks' ? [] : [i]));
-  return { columns: kept.map((i) => table.columns[i]), rows: table.rows.map((row) => kept.map((i) => row[i])) };
+  const isKept = (_: unknown, i: number) => !['impressions', 'possible clicks'].includes(table.columns[i] ?? '');
+  return { columns: table.columns.filter(isKept), rows: table.rows.map((row) => row.filter(isKept)) };
 };
 
 const placeOf = (f: Finding) => `${f.rule} ${f.url}`;
@@ -123,7 +123,8 @@ export async function fullReport(
   let vitals = crux?.findings.filter((f) => f.severity !== 'info');
   if (options.baseline) {
     const added = applyBaseline(createReport(base, config), options.baseline).findings;
-    const [inCrawl, inVitals] = [crawl.findings, vitals ?? []].map((list) => new Set(list.map(placeOf)));
+    const inCrawl = new Set(crawl.findings.map(placeOf));
+    const inVitals = new Set(vitals?.map(placeOf));
     planned = { ...crawl, findings: added.filter((f) => inCrawl.has(placeOf(f))) };
     vitals = vitals && added.filter((f) => inVitals.has(placeOf(f)));
   }

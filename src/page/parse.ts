@@ -111,10 +111,10 @@ export function robotsDirectives(value: string): Set<string> {
   let applies = true;
   for (const part of value.toLowerCase().split(',')) {
     let token = part.trim();
-    const agent = /^([\w-]+)\s*:\s*(.*)$/.exec(token);
-    if (agent && !VALUE_DIRECTIVES.test(agent[1])) {
-      applies = SEARCH_AGENTS.test(agent[1]);
-      token = agent[2];
+    const [, agent, directive = ''] = /^([\w-]+)\s*:\s*(.*)$/.exec(token) ?? [];
+    if (agent && !VALUE_DIRECTIVES.test(agent)) {
+      applies = SEARCH_AGENTS.test(agent);
+      token = directive;
     }
     if (applies && token) directives.add(token);
   }
@@ -188,7 +188,7 @@ function parseJsonLd(raw: string): JsonLd {
 }
 
 /** URLs of a srcset attribute: `a.png 1x, b.png 2x`. */
-const srcsetUrls = (srcset: string) => [...srcset.matchAll(/([^\s,](?:\S*[^\s,])?)(?:\s+[^,]*)?(?:,|$)/g)].map((m) => m[1]);
+const srcsetUrls = (srcset: string) => [...srcset.matchAll(/([^\s,](?:\S*[^\s,])?)(?:\s+[^,]*)?(?:,|$)/g)].map((m) => m[1]!);
 
 const BLOCK_TYPES: Record<string, Block['type']> = { p: 'paragraph', blockquote: 'paragraph', ul: 'list', ol: 'list', dl: 'list', table: 'table' };
 
@@ -243,7 +243,7 @@ function readBlocks(root: Element, skip: ReadonlySet<string>): Block[] {
         stack.push(null);
       }
       const children = childrenOf(node);
-      for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+      for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!);
     }
   }
   flush();
@@ -373,7 +373,7 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     noindex: directives.has('noindex'),
     nofollow: directives.has('nofollow'),
     canonicals,
-    canonical: canonicals.length ? absoluteUrl(canonicals[0], base) : undefined,
+    canonical: canonicals[0] ? absoluteUrl(canonicals[0], base) : undefined,
     hreflangs: linkTags
       .filter((el) => hasRel(el, 'alternate') && attr(el, 'hreflang') !== undefined)
       .map((el) => {

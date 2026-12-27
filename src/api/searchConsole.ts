@@ -4,6 +4,7 @@ import type { Finding, Report, RuleMeta } from '../core/types';
 import { bareHost, parseTarget } from '../utils/target';
 import { googleAccessToken } from './googleAuth';
 import { ApiClient, forEachTolerant, type ApiOptions } from './request';
+import { groupBy } from '../utils/group';
 
 const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 const SERVICE = 'Search Console';
@@ -15,7 +16,7 @@ export const MAX_DAYS = 480;
 /** Beyond, the previous period would be partly erased. */
 const MAX_COMPARED_DAYS = 240;
 
-export const GSC_RULES: RuleMeta[] = [
+export const GSC_RULES = [
   { id: 'gsc-not-indexed', severity: 'error', category: 'search', description: 'Google must have the page in its index' },
   { id: 'gsc-canonical', severity: 'warning', category: 'search', description: 'Google should keep the canonical URL declared by the page' },
   { id: 'gsc-rich-results', severity: 'warning', category: 'search', description: 'Google must accept the structured data of the page' },
@@ -23,8 +24,8 @@ export const GSC_RULES: RuleMeta[] = [
   { id: 'gsc-clicks-drop', severity: 'warning', category: 'search', description: 'Clicks must not fall compared with the previous period' },
   { id: 'gsc-opportunity', severity: 'info', category: 'search', description: 'Queries between positions 4 and 20 that are close to more traffic' },
   { id: 'gsc-cannibalization', severity: 'info', category: 'search', description: 'Several pages compete for the same query' },
-];
-const rule = (id: string) => GSC_RULES.find((r) => r.id === id)!;
+] as const satisfies readonly RuleMeta[];
+const rule = (id: (typeof GSC_RULES)[number]['id']) => GSC_RULES.find((r) => r.id === id)!;
 
 export const GSC_DIMENSIONS = ['query', 'page', 'country', 'device', 'date', 'searchAppearance'] as const;
 export type Dimension = (typeof GSC_DIMENSIONS)[number];
@@ -46,15 +47,10 @@ export const pageKey = (url: string): string => {
 
 /** Adds up the addresses of each page. Google also counts links to a section, for the same searches as their page. */
 export function byPage(rows: Row[]): Map<string, Row> {
-  const pages = new Map<string, Row[]>();
-  for (const row of rows) {
-    const key = pageKey(row.keys[0]);
-    const same = pages.get(key);
-    if (same) same.push(row);
-    else pages.set(key, [row]);
-  }
+  const addressOf = (r: Row) => r.keys[0] ?? '';
+  const pages = groupBy(rows, (row) => pageKey(addressOf(row)));
   return new Map([...pages].map(([key, list]) => {
-    const isSection = (r: Row) => r.keys[0].includes('#');
+    const isSection = (r: Row) => addressOf(r).includes('#');
     const whole = list.filter((r) => !isSection(r));
     const main = whole.length ? whole : list;
     const shown = main.reduce((sum, r) => sum + r.impressions, 0);
@@ -62,7 +58,7 @@ export function byPage(rows: Row[]): Map<string, Row> {
     const clicks = list.reduce((sum, r) => sum + r.clicks, 0);
     const best = main.reduce((a, b) => (b.impressions > a.impressions ? b : a));
     return [key, {
-      keys: [best.keys[0].replace(/#.*$/s, '')], clicks, impressions, ctr: clicks / (impressions || 1),
+      keys: [addressOf(best).replace(/#.*$/s, '')], clicks, impressions, ctr: clicks / (impressions || 1),
       position: main.reduce((sum, r) => sum + r.position * r.impressions, 0) / (shown || 1),
     }];
   }));
@@ -218,8 +214,7 @@ export async function gscPerformance(gsc: SearchConsole, input: string, options:
     }
   }
 
-  const byQuery = new Map<string, Row[]>();
-  for (const row of withoutSections(queryPages)) byQuery.set(row.keys[0], [...(byQuery.get(row.keys[0]) ?? []), row]);
+  const byQuery = groupBy(withoutSections(queryPages), (row) => row.keys[0] ?? '');
   const opportunities = [...byQuery].flatMap(([query, list]) => {
     // A page seen once at the top does not hide the one that people see.
     const { impressions } = total(list);
@@ -229,7 +224,7 @@ export async function gscPerformance(gsc: SearchConsole, input: string, options:
   });
   for (const { query, best } of opportunities.sort((a, b) => b.best.impressions - a.best.impressions).slice(0, 50)) {
     const message = `"${query}" is at position ${best.position.toFixed(1)} with ${best.impressions} impressions and ${best.clicks} clicks`;
-    findings.push(...toFindings(rule('gsc-opportunity'), message, best.keys[1], config));
+    findings.push(...toFindings(rule('gsc-opportunity'), message, best.keys[1] ?? property, config));
   }
   for (const [query, list] of byQuery) {
     const impressions = total(list).impressions;

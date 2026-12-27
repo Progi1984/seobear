@@ -43,6 +43,7 @@ import {
 import { registerDataCommands } from './data';
 import { registerSearchCommands } from './search';
 import { registerTrackingCommands } from './tracking';
+import type { NonEmpty } from '../utils/group';
 
 /** The redirects to check go through both hosts: www and non-www. */
 function doctorClient(domain: string, options: NetworkOptions) {
@@ -102,12 +103,12 @@ export function buildProgram(): Command {
         withNetworkOptions(program.command('audit <urls...>').description('Audit one or more pages, without crawling')),
       ),
     ),
-  ).action(async (inputs: string[], options: NetworkOptions & ReportOptions & RenderFlag) => {
+  ).action(async (inputs: NonEmpty<string>, options: NetworkOptions & ReportOptions & RenderFlag) => {
     validateReportOptions(options);
     const config = readConfig(options);
     const urls = inputs.map((input) => parseTarget(input));
     checkSingleHost(urls, options, config);
-    const { report, failures } = await withLoader(options, urls[0], config, (_, loadPage) => audit(urls, config, loadPage));
+    const { report, failures } = await withLoader(options, parseTarget(inputs[0]), config, (_, loadPage) => audit(urls, config, loadPage));
     publishAudit(report, failures, options, config);
   });
 

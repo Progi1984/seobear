@@ -6,9 +6,9 @@ import { readPages } from '../crawl/readPages';
 import { auditCitability, countChecks, MIN_WORDS } from '../page/citability';
 import type { Page } from '../page/parse';
 
-export const CITABILITY_SCORE_RULES: RuleMeta[] = [
+export const CITABILITY_SCORE_RULES = [
   { id: 'cite-score', severity: 'error', category: 'ai', description: 'The citability score must reach the minimum requested' },
-];
+] as const satisfies readonly RuleMeta[];
 
 export interface CitabilityOptions {
   /** Pages below fail. */
