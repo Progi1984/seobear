@@ -1,5 +1,6 @@
 import { AI_RULES } from '../api/aiVisibility';
 import { BING_RULES } from '../api/bing';
+import { DECAY_RULES } from '../api/contentDecay';
 import { CRUX_RULES } from '../api/crux';
 import { GSC_RULES } from '../api/searchConsole';
 import { LIGHTHOUSE_RULES } from '../browser/lighthouse';
@@ -16,6 +17,7 @@ export const ALL_RULES: RuleMeta[] = [
   ...LIGHTHOUSE_RULES,
   ...CRUX_RULES,
   ...GSC_RULES,
+  ...DECAY_RULES,
   ...BING_RULES,
   ...LOG_RULES,
   ...RANK_RULES,

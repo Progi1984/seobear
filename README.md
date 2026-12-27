@@ -83,6 +83,7 @@ Audits need no account. These commands read the data that only search engines ha
 |---|---|
 | `gsc:sites` | Search Console properties you can read |
 | `gsc:performance <site>` | Clicks, impressions and positions compared with the previous period; drops, opportunities, cannibalization |
+| `gsc:decay <site>` | Pages losing clicks for months, the likely reason, and whether it is only a season |
 | `gsc:inspect <site> [urls...]` | Whether Google indexed each URL, and the canonical it chose (`--sitemap <url>`, `--file <file>`) |
 | `gsc:sitemaps <site>` | Errors Google found in the submitted sitemaps |
 | `crux <urls...>` | Core Web Vitals of real Chrome visitors (`--origin`, `--device phone`, `--history`) |
@@ -103,6 +104,8 @@ Audits need no account. These commands read the data that only search engines ha
 | `GSC_ACCESS_TOKEN` | OAuth access token obtained by other means |
 
 - Google keeps 16 months: beyond `--days 240`, `gsc:performance` compares nothing.
+- `gsc:decay` compares the last three months of each page with its best three. With 15 months, the default, a page that has as many clicks as a year earlier is not reported: it may only be out of season. Pages that are recovering are in the table, but not reported either.
+- `gsc:decay` adds up the addresses of a page with or without HTTPS, `www` or a final slash. A page moved to another address looks removed.
 - `gsc:inspect` checks 200 URLs unless `--limit` says otherwise, and tells how many are left. Google allows 2000 a day.
 - When some URLs cannot be checked, the others are still reported and the exit code is 2.
 

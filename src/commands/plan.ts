@@ -1,4 +1,4 @@
-import type { Row } from '../api/searchConsole';
+import { byPage, pageKey, type Row } from '../api/searchConsole';
 import { adviceFor } from '../core/advice';
 import { pageRows } from '../core/baseline';
 import type { Config } from '../core/config';
@@ -48,37 +48,7 @@ const HIDING_RULES = new Set(['noindex', 'http-status', 'unreachable', 'canonica
 const CTR = [0.28, 0.15, 0.1, 0.07, 0.05, 0.04, 0.03, 0.025, 0.02, 0.018];
 export const expectedCtr = (position: number) => CTR[Math.round(position) - 1] ?? 0.01;
 
-/** Same page with or without a final slash, a section, HTTPS or www. */
-const pageKey = (url: string): string => {
-  if (!URL.canParse(url)) return url;
-  const { host, pathname, search } = new URL(url);
-  return `${bareHost(host)}${pathname.replace(/\/$/, '')}${search}`;
-};
 const hostOf = (url: string) => (URL.canParse(url) ? bareHost(new URL(url).host) : '');
-
-/** Adds up the addresses of each page. Google also counts links to a section, for the same searches as their page. */
-function byPage(rows: Row[]): Map<string, Row> {
-  const pages = new Map<string, Row[]>();
-  for (const row of rows) {
-    const key = pageKey(row.keys[0]);
-    const same = pages.get(key);
-    if (same) same.push(row);
-    else pages.set(key, [row]);
-  }
-  return new Map([...pages].map(([key, list]) => {
-    const isSection = (r: Row) => r.keys[0].includes('#');
-    const whole = list.filter((r) => !isSection(r));
-    const main = whole.length ? whole : list;
-    const shown = main.reduce((sum, r) => sum + r.impressions, 0);
-    const impressions = Math.max(shown, ...list.filter(isSection).map((r) => r.impressions));
-    const clicks = list.reduce((sum, r) => sum + r.clicks, 0);
-    const best = main.reduce((a, b) => (b.impressions > a.impressions ? b : a));
-    return [key, {
-      keys: [best.keys[0].replace(/#.*$/s, '')], clicks, impressions, ctr: clicks / (impressions || 1),
-      position: main.reduce((sum, r) => sum + r.position * r.impressions, 0) / (shown || 1),
-    }];
-  }));
-}
 
 /** Rows of the crawled site: of production when a preview was crawled. None when no page is in both. */
 function trafficOf(crawl: Report, traffic: Row[]): { rows: Map<string, Row>; host: string } {
