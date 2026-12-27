@@ -10,13 +10,17 @@ const MAX_DELAY_MS = 10_000;
 /** Below, the text probably needs JavaScript. */
 const MIN_WORDS = 30;
 /** Screens shown to robots with a 200 status. */
-const CHALLENGE = /just a moment|attention required|access denied|are you (a )?(human|robot)|captcha|checking your browser|verify you are human|security check/i;
+const CHALLENGE = /just a moment|attention required|access denied|are you (a )?(human|robot)|\bcaptcha|checking your browser|verify you are human|security check/i;
+
+/** "Protected by reCAPTCHA" under a form is not one. */
+export const isChallenge = (page: Page): boolean =>
+  page.headers['cf-mitigated'] === 'challenge' || (page.wordCount < 200 && CHALLENGE.test(`${page.titles.join(' ')} ${page.text}`));
 
 /** Why the text of a page says nothing, if so. */
 function unreadable(page: Page): string | undefined {
   if (page.status >= 300) return `HTTP ${page.status}`;
   if (!page.isHtml) return 'not an HTML page';
-  if (page.wordCount < 200 && CHALLENGE.test(`${page.titles.join(' ')} ${page.text}`)) return 'refuses robots';
+  if (isChallenge(page)) return 'refuses robots';
   return undefined;
 }
 

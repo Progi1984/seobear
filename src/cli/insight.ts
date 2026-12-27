@@ -1,6 +1,7 @@
 import type { Command } from 'commander';
 import { Crux, cruxReport } from '../api/crux';
 import { periods, SearchConsole, siteProperty } from '../api/searchConsole';
+import { aiAccess } from '../commands/aiAccess';
 import { citabilityOf, citabilityReport } from '../commands/citability';
 import { crawlCommand } from '../commands/crawl';
 import { linkSuggestions } from '../commands/linkSuggestions';
@@ -13,7 +14,7 @@ import { crawl, type PageLoader, type Site } from '../crawl/crawler';
 import { stripControl } from '../utils/output';
 import { bareHost, parseTarget, UsageError } from '../utils/target';
 import {
-  crawlOptions, crawlProgress, percentage, positiveInt, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
+  crawlOptions, crawlProgress, createClient, percentage, positiveInt, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
   type CrawlFlags, type NetworkOptions, type RenderFlag, type ReportOptions, type TrackerFlag,
 } from './options';
 import { runReport } from './search';
@@ -126,5 +127,14 @@ export function registerInsightCommands(program: Command): void {
       const crawl = saved ?? await newCrawl(url, o, config);
       const field = crux ? await fieldData(crux, String(crawl.data?.origin ?? crawl.target), config) : {};
       return planReport({ crawl, traffic, ...field }, o.limit, config);
+    }));
+
+  withReportOptions(
+    withNetworkOptions(program.command('ai:access <url>').description('What AI robots really get: robots.txt, firewall and content, compared with a visitor')),
+  ).action((url: string, o: ReportOptions & NetworkOptions) =>
+    runReport(o, async (config) => {
+      if (o.userAgent) throw new UsageError('--user-agent does not apply: this command uses the ones of the robots');
+      const target = parseTarget(url);
+      return aiAccess(target.href, createClient(o, target, config), config);
     }));
 }

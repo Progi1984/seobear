@@ -210,6 +210,21 @@ seobear ai:trend ai.jsonl
 
 Each question is only compared with itself: you can add or remove some. Another model is another assistant, with its own history. Chance alone raises an alert in about 5% of runs at most. Below 10 answers per assistant, nothing is concluded; with 20, only large drops are seen.
 
+```sh
+seobear ai:access https://example.com/page
+```
+
+`ai:access` opens a page as eleven robots of AI assistants and search engines would, and compares the answer with the one of a visitor.
+
+- `ai-bot-refused`: robots.txt allows the robot, but the server refuses it. Each refusal is checked twice.
+- `ai-bot-content`: the robot gets another page, less content, or a `noindex` that visitors do not get.
+- `ai-robots-txt`: robots.txt answers with an error of the server. Robots then stay away.
+- `ai-bot-js`: the HTML is almost empty until JavaScript runs.
+
+A robot blocked by robots.txt is your choice, and is not reported. `ChatGPT-User` and `Perplexity-User`, sent by a user, may ignore robots.txt according to their owners.
+
+Robots are imitated by their name: a firewall that checks addresses may refuse the imitation and accept the real robot. Confirm with `logs`. This is so common for Googlebot and bingbot that their refusal is shown but not reported: `gsc:inspect` tells what Google really sees.
+
 ## Paid data (optional)
 
 No free source gives search volumes, or the traffic and full backlinks of other sites. These commands use [DataForSEO](https://dataforseo.com), billed per request without subscription. Set `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`; the cost of each run is in the report.
