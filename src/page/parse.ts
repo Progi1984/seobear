@@ -1,0 +1,230 @@
+import { createHash } from 'node:crypto';
+import type { Hop, HttpResult } from '../http/client';
+import { attr, descendants, parseHtml, textOf, type Element } from './dom';
+
+export interface Link {
+  url: string;
+  text: string;
+  rel: string[];
+}
+export interface Image {
+  src: string;
+  /** null when the attribute is missing; an empty alt marks a decorative image. */
+  alt: string | null;
+  hasSize: boolean;
+}
+export interface JsonLd {
+  items: Record<string, unknown>[];
+  error?: string;
+}
+
+export interface Page {
+  requestedUrl: string;
+  url: string;
+  status: number;
+  headers: Record<string, string>;
+  redirects: Hop[];
+  timeMs: number;
+  bytes: number;
+  isHtml: boolean;
+  titles: string[];
+  descriptions: string[];
+  noindex: boolean;
+  nofollow: boolean;
+  /** Raw canonical values, from the HTML and the Link header. */
+  canonicals: string[];
+  /** Absolute canonical URL, when there is a valid one. */
+  canonical?: string;
+  hreflangs: { lang: string; url: string }[];
+  headings: { level: number; text: string }[];
+  lang?: string;
+  viewport?: string;
+  charset?: string;
+  metaRefresh?: string;
+  links: Link[];
+  images: Image[];
+  /** Scripts, stylesheets, frames and media loaded by the page. */
+  resources: string[];
+  jsonLd: JsonLd[];
+  openGraph: Record<string, string>;
+  twitter: Record<string, string>;
+  text: string;
+  wordCount: number;
+  contentHash: string;
+}
+
+const clean = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
+
+export function absoluteUrl(href: string, base: string): string | undefined {
+  try {
+    const url = new URL(href.trim(), base);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    url.hash = '';
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
+const VALUE_DIRECTIVES = /^(max-snippet|max-image-preview|max-video-preview|unavailable_after)$/;
+const SEARCH_AGENTS = /^(googlebot|bingbot|robots)$/;
+
+/** Reads robots directives that apply to every engine, Googlebot or Bingbot. */
+export function robotsDirectives(value: string): Set<string> {
+  const directives = new Set<string>();
+  let applies = true;
+  for (const part of value.toLowerCase().split(',')) {
+    let token = part.trim();
+    const agent = /^([\w-]+)\s*:\s*(.*)$/.exec(token);
+    if (agent && !VALUE_DIRECTIVES.test(agent[1])) {
+      applies = SEARCH_AGENTS.test(agent[1]);
+      token = agent[2];
+    }
+    if (applies && token) directives.add(token);
+  }
+  if (directives.has('none')) directives.add('noindex').add('nofollow');
+  return directives;
+}
+
+function decode(result: HttpResult): string {
+  const head = result.body.subarray(0, 2048).toString('latin1');
+  const label =
+    /charset=["']?([\w-]+)/i.exec(result.headers['content-type'] ?? '')?.[1] ??
+    /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1] ??
+    'utf-8';
+  try {
+    return new TextDecoder(label).decode(result.body);
+  } catch {
+    return result.body.toString('utf8');
+  }
+}
+
+export function countWords(text: string): number {
+  let count = 0;
+  for (const segment of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)) {
+    if (segment.isWordLike) count++;
+  }
+  return count;
+}
+
+function parseJsonLd(raw: string): JsonLd {
+  try {
+    const data: unknown = JSON.parse(raw);
+    const items = (Array.isArray(data) ? data : [data]).flatMap((item) => {
+      if (typeof item !== 'object' || item === null) return [];
+      const graph = (item as Record<string, unknown>)['@graph'];
+      return Array.isArray(graph) ? graph.filter((g) => typeof g === 'object' && g !== null) : [item];
+    });
+    return { items: items as Record<string, unknown>[] };
+  } catch (error) {
+    return { items: [], error: (error as Error).message };
+  }
+}
+
+/** Extracts everything the rules need. `renderedHtml` replaces the body after JavaScript rendering. */
+export function parsePage(result: HttpResult, renderedHtml?: string): Page {
+  const contentType = result.headers['content-type'] ?? '';
+  const isHtml = renderedHtml !== undefined || /html/i.test(contentType) || (!contentType && result.body.length > 0);
+  const { elements, body } = parseHtml(isHtml ? (renderedHtml ?? decode(result)) : '');
+  const byTag = (...tags: string[]) => elements.filter((el) => tags.includes(el.tagName));
+  const values = (els: Element[], name: string) => els.map((el) => clean(attr(el, name))).filter(Boolean);
+  const hasRel = (el: Element, rel: string) => (attr(el, 'rel') ?? '').toLowerCase().split(/\s+/).includes(rel);
+
+  const base = absoluteUrl(values(byTag('base'), 'href')[0] ?? '', result.url) ?? result.url;
+  const metas = byTag('meta');
+  const linkTags = byTag('link');
+  const meta = (name: string) => values(metas.filter((el) => attr(el, 'name')?.toLowerCase() === name), 'content');
+  const httpEquiv = (name: string) => values(metas.filter((el) => attr(el, 'http-equiv')?.toLowerCase() === name), 'content');
+  /** Alternative text of the first described image inside an element. */
+  const imageAlt = (el: Element) => clean(attr(descendants(el).find((d) => d.tagName === 'img' && attr(d, 'alt')), 'alt'));
+
+  const directives = new Set(
+    [...meta('robots'), ...meta('googlebot'), ...meta('bingbot'), result.headers['x-robots-tag'] ?? ''].flatMap((v) => [
+      ...robotsDirectives(v),
+    ]),
+  );
+
+  const canonicals = values(linkTags.filter((el) => hasRel(el, 'canonical')), 'href');
+  const linkHeader = /<([^>]+)>\s*;[^,]*rel="?canonical"?/i.exec(result.headers.link ?? '')?.[1];
+  if (linkHeader && !canonicals.includes(linkHeader)) canonicals.push(linkHeader);
+
+  const social = (attribute: string, prefix: string) => {
+    const found: Record<string, string> = {};
+    for (const el of metas) {
+      const name = attr(el, attribute);
+      if (name?.startsWith(prefix)) found[name.slice(prefix.length)] ??= clean(attr(el, 'content'));
+    }
+    return found;
+  };
+
+  const links: Link[] = byTag('a').flatMap((el) => {
+    const url = attr(el, 'href') === undefined ? undefined : absoluteUrl(attr(el, 'href')!, base);
+    if (!url) return [];
+    return {
+      url,
+      text: clean(textOf(el)) || clean(attr(el, 'aria-label')) || clean(attr(el, 'title')) || imageAlt(el),
+      rel: (attr(el, 'rel') ?? '').toLowerCase().split(/\s+/).filter(Boolean),
+    };
+  });
+
+  const images: Image[] = byTag('img').map((el) => {
+    const src = attr(el, 'src') ?? attr(el, 'data-src') ?? '';
+    const style = attr(el, 'style') ?? '';
+    return {
+      src: src.startsWith('data:') ? '' : (absoluteUrl(src, base) ?? ''),
+      alt: attr(el, 'alt') ?? null,
+      hasSize: Boolean((attr(el, 'width') && attr(el, 'height')) || /aspect-ratio|height\s*:/.test(style)),
+    };
+  });
+
+  const resources = [
+    ...values(byTag('script', 'iframe', 'video', 'audio', 'source'), 'src'),
+    ...values(linkTags.filter((el) => hasRel(el, 'stylesheet')), 'href'),
+  ].flatMap((src) => absoluteUrl(src, base) ?? []);
+
+  const jsonLd = byTag('script')
+    .filter((el) => attr(el, 'type')?.toLowerCase() === 'application/ld+json')
+    .map((el) => parseJsonLd(textOf(el, { raw: true })));
+  const headings = byTag('h1', 'h2', 'h3', 'h4', 'h5', 'h6').map((el) => ({
+    level: Number(el.tagName[1]),
+    text: clean(textOf(el)) || imageAlt(el),
+  }));
+  const titles = byTag('title').map((el) => clean(textOf(el, { raw: true })));
+  const text = body ? clean(textOf(body)) : '';
+
+  return {
+    requestedUrl: result.requestedUrl,
+    url: result.url,
+    status: result.status,
+    headers: result.headers,
+    redirects: result.redirects,
+    timeMs: result.timeMs,
+    bytes: result.body.length,
+    isHtml,
+    titles: titles.length > 1 ? titles.filter(Boolean) : titles,
+    descriptions: meta('description'),
+    noindex: directives.has('noindex'),
+    nofollow: directives.has('nofollow'),
+    canonicals,
+    canonical: canonicals.length ? absoluteUrl(canonicals[0], base) : undefined,
+    hreflangs: linkTags
+      .filter((el) => hasRel(el, 'alternate') && attr(el, 'hreflang') !== undefined)
+      .map((el) => ({ lang: clean(attr(el, 'hreflang')), url: absoluteUrl(attr(el, 'href') ?? '', base) ?? '' })),
+    headings,
+    lang: clean(values(byTag('html'), 'lang')[0]) || undefined,
+    viewport: meta('viewport')[0],
+    charset:
+      values(metas, 'charset')[0] ??
+      /charset=([\w-]+)/i.exec(contentType + ' ' + httpEquiv('content-type').join(' '))?.[1],
+    metaRefresh: httpEquiv('refresh')[0],
+    links,
+    images,
+    resources: [...new Set(resources)],
+    jsonLd,
+    openGraph: social('property', 'og:'),
+    twitter: { ...social('property', 'twitter:'), ...social('name', 'twitter:') },
+    text,
+    wordCount: countWords(text),
+    contentHash: createHash('sha1').update(text.toLowerCase()).digest('hex'),
+  };
+}

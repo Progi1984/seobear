@@ -1,0 +1,89 @@
+import { writeFileSync } from 'node:fs';
+import { InvalidArgumentError, Option, type Command } from 'commander';
+import { loadConfig, type Config } from '../core/config';
+import { ALL_RULES, RULE_IDS } from '../core/registry';
+import { shouldFail } from '../core/report';
+import type { FailOn, Report } from '../core/types';
+import { HttpClient } from '../http/client';
+import { FORMATS, render, type Format } from '../report/render';
+import { EXIT_FAILED } from '../utils/exitCodes';
+import { UsageError } from '../utils/target';
+
+export function positiveInt(value: string): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n <= 0) throw new InvalidArgumentError('expected a positive integer.');
+  return n;
+}
+
+const collect = (value: string, previous: string[] = []) => [...previous, value];
+
+export interface NetworkOptions {
+  timeout: number;
+  userAgent?: string;
+  header?: string[];
+  auth?: string;
+  insecure?: boolean;
+}
+
+export const withNetworkOptions = (command: Command) =>
+  command
+    .option('--timeout <ms>', 'time allowed for each request', positiveInt, 15_000)
+    .option('--user-agent <value>', 'User-Agent header')
+    .option('--header <name: value>', 'extra header sent to the audited host only (repeatable)', collect)
+    .addOption(new Option('--auth <user:password>', 'HTTP basic authentication').env('SEOBEAR_AUTH'))
+    .option('--insecure', 'accept invalid certificates (staging only)');
+
+export interface ReportOptions {
+  config?: string;
+  failOn?: FailOn;
+  format: Format;
+  report?: string[];
+}
+
+export const withReportOptions = (command: Command) =>
+  command
+    .option('--config <file>', 'configuration file (default: seobear.config.json)')
+    .addOption(new Option('--fail-on <severity>', 'lowest severity that makes the command fail').choices(['error', 'warning', 'info', 'never']))
+    .addOption(new Option('--format <format>', 'output format').choices(FORMATS).default('console'))
+    .option('--report <format=file>', 'also write a report to a file (repeatable)', collect);
+
+export function readConfig(options: Pick<ReportOptions, 'config' | 'failOn'>): Config {
+  const config = loadConfig(options.config, RULE_IDS);
+  return { ...config, failOn: options.failOn ?? config.failOn };
+}
+
+/** HTTP client for the audited host; `host` limits where credentials are sent. */
+export function createClient(options: NetworkOptions, host: string, config?: Config): HttpClient {
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(config?.headers ?? {})) headers[name.toLowerCase()] = value;
+  for (const header of options.header ?? []) {
+    const separator = header.indexOf(':');
+    if (separator < 1) throw new UsageError(`Invalid header "${header.slice(0, 20)}", expected "Name: value"`);
+    headers[header.slice(0, separator).trim().toLowerCase()] = header.slice(separator + 1).trim();
+  }
+  if (options.auth) headers.authorization = `Basic ${Buffer.from(options.auth).toString('base64')}`;
+  if (options.insecure) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+  return new HttpClient({ timeoutMs: options.timeout, userAgent: options.userAgent, headers, headersHost: host });
+}
+
+function parseReports(values: string[] = []): { format: Format; file: string }[] {
+  return values.map((value) => {
+    const [format, ...rest] = value.split('=');
+    const file = rest.join('=');
+    if (!FORMATS.includes(format as Format) || !file) {
+      throw new UsageError(`Invalid --report "${value}", expected <format>=<file> with format in ${FORMATS.join(', ')}`);
+    }
+    return { format: format as Format, file };
+  });
+}
+
+/** Call before a long command: a typo should not cost a full crawl. */
+export const validateReportOptions = (options: ReportOptions) => void parseReports(options.report);
+
+export function publish(report: Report, options: ReportOptions, config: Config): void {
+  for (const { format, file } of parseReports(options.report)) {
+    writeFileSync(file, render(report, format, ALL_RULES));
+  }
+  process.stdout.write(render(report, options.format, ALL_RULES));
+  if (shouldFail(report.findings, config.failOn)) process.exitCode = EXIT_FAILED;
+}
