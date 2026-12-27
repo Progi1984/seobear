@@ -19,6 +19,11 @@ export interface Finding {
   details?: string[];
 }
 
+export interface Table {
+  columns: string[];
+  rows: (string | number)[][];
+}
+
 export interface Report {
   tool: 'seobear';
   version: string;
@@ -28,6 +33,10 @@ export interface Report {
   summary: Record<Severity, number>;
   stats: Record<string, string | number>;
   findings: Finding[];
+  /** Main result of the commands that list data. */
+  table?: Table;
+  /** What could not be read: the rest of the report is valid, but incomplete. */
+  failures?: string[];
   /** Extra machine readable output of the command. */
   data?: Record<string, unknown>;
 }

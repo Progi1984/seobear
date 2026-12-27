@@ -78,7 +78,7 @@ export const pageRows = (report: Report): PageRow[] =>
   Array.isArray(report.data?.pages) ? report.data.pages.filter((page) => typeof (page as PageRow | null)?.url === 'string') : [];
 
 /** They only read the pages they are given: a missing one was not asked for. */
-const readsList = (report: Report) => ['audit', 'lighthouse'].includes(report.command);
+const readsList = (report: Report) => ['audit', 'lighthouse', 'crux', 'gsc:inspect'].includes(report.command);
 
 /** Every page of the site was read: a missing one no longer exists. */
 export const isComplete = (report: Report) => !readsList(report) && report.data?.truncated !== true;

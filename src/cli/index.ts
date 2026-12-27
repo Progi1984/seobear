@@ -33,6 +33,7 @@ import {
   type RenderFlag,
   type ReportOptions,
 } from './options';
+import { registerSearchCommands } from './search';
 
 /** The redirects to check go through both hosts: www and non-www. */
 function doctorClient(domain: string, options: NetworkOptions) {
@@ -155,6 +156,8 @@ export function buildProgram(): Command {
     const config = readConfig(options);
     publish(diff(before, after, config), options, config);
   });
+
+  registerSearchCommands(program);
 
   program
     .command('rules')

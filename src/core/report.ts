@@ -25,7 +25,7 @@ export const isIgnored = (finding: Finding, config: Config): boolean =>
   );
 
 export function createReport(
-  input: Pick<Report, 'command' | 'target' | 'findings' | 'stats' | 'data'>,
+  input: Pick<Report, 'command' | 'target' | 'findings' | 'stats' | 'data' | 'table' | 'failures'>,
   config: Config,
 ): Report {
   const findings = input.findings
@@ -46,6 +46,8 @@ export function createReport(
     summary: { error: count('error'), warning: count('warning'), info: count('info') },
     stats: input.stats,
     findings,
+    ...(input.table ? { table: input.table } : {}),
+    ...(input.failures?.length ? { failures: input.failures } : {}),
     ...(input.data ? { data: input.data } : {}),
   };
 }
