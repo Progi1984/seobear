@@ -16,6 +16,10 @@ export const DEFAULT_THRESHOLDS = {
   maxDepth: 4,
   maxImageKb: 300,
   nearDuplicatePercent: 80,
+  maxSentenceWords: 30,
+  maxParagraphWords: 150,
+  maxSectionWords: 300,
+  maxKeywordPercent: 4,
   maxArticleMonths: 24,
 };
 export type Thresholds = typeof DEFAULT_THRESHOLDS;

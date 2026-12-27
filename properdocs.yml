@@ -67,6 +67,7 @@ nav:
   - Guide:
     - Audit a site: "guide/audit.md"
     - Report and action plan: "guide/report.md"
+    - Write articles: "guide/content.md"
     - JavaScript and Lighthouse: "guide/browser.md"
     - Search engines: "guide/search-engines.md"
     - Backlinks and keywords: "guide/open-data.md"

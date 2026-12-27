@@ -10,7 +10,7 @@ import { ALL_RULES } from '../src/core/registry';
 const FOLDER = join(__dirname, '..', 'docs', 'reference');
 
 const GROUPS: [title: string, test: (name: string) => boolean][] = [
-  ['Audit a site', (n) => ['report', 'crawl', 'audit', 'plan', 'links', 'schema', 'lighthouse', 'diff', 'rules'].includes(n)],
+  ['Audit a site', (n) => ['report', 'crawl', 'audit', 'plan', 'links', 'schema', 'content', 'lighthouse', 'diff', 'rules'].includes(n)],
   ['Domain checks', (n) => n.startsWith('doctor:')],
   ['AI assistants', (n) => n.startsWith('ai:') || n === 'citability'],
   ['Search engines', (n) => /^(gsc|bing):/.test(n) || ['crux', 'indexnow', 'rank'].includes(n)],

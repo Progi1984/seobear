@@ -13,7 +13,7 @@ interface CitabilityRule extends RuleMeta {
   check: (content: Content, page: Page) => Issue | string | undefined | null;
 }
 
-interface Section {
+export interface Section {
   heading: string;
   blocks: Block[];
   words: number;
@@ -93,7 +93,7 @@ export function readContent(page: Page): Content {
   };
 }
 
-const excerpt = (text: string) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
+export const excerpt = (text: string) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
 
 export const CITABILITY_RULES: CitabilityRule[] = [
   {

@@ -3,8 +3,9 @@ import { createReport } from '../core/report';
 import type { Report } from '../core/types';
 import type { Site } from '../crawl/crawler';
 import { internalPageRank } from '../crawl/pagerank';
+import { STOP_WORDS } from '../page/keyword';
 import type { Page } from '../page/parse';
-import { STOP_WORDS, topicKey } from './contentGap';
+import { topicKey } from './contentGap';
 
 export interface Suggestion {
   source: string;

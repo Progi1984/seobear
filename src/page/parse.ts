@@ -14,6 +14,8 @@ export interface Image {
   /** null when the attribute is missing; an empty alt marks a decorative image. */
   alt: string | null;
   hasSize: boolean;
+  /** In the text of the page, rather than in a menu or a footer. */
+  inContent: boolean;
 }
 /** Piece of the main content, in reading order. */
 export interface Block {
@@ -133,10 +135,24 @@ function decode(result: HttpResult): string {
   }
 }
 
+/**
+ * Pieces to give to Intl.Segmenter: Node.js 20 copies the whole text for each
+ * segment. They do not cut a word, except in very long texts without spaces.
+ */
+export function* pieces(text: string, size: number): Generator<string> {
+  for (let start = 0; start < text.length;) {
+    const space = /\s/.exec(text.slice(start + size, start + 2 * size));
+    const end = start + size + (space?.index ?? size);
+    yield text.slice(start, end);
+    start = end;
+  }
+}
+
 export function countWords(text: string): number {
+  const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
   let count = 0;
-  for (const segment of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)) {
-    if (segment.isWordLike) count++;
+  for (const piece of pieces(text, 2000)) {
+    for (const segment of segmenter.segment(piece)) if (segment.isWordLike) count++;
   }
   return count;
 }
@@ -315,6 +331,7 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
       src: !src.trim() || src.startsWith('data:') ? '' : (absoluteUrl(src, base) ?? ''),
       alt: attr(el, 'alt') ?? null,
       hasSize: Boolean((attr(el, 'width') && attr(el, 'height')) || /aspect-ratio|height\s*:/.test(style)),
+      inContent: mainElements.has(el),
     };
   });
 

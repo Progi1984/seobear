@@ -2,18 +2,8 @@ import type { Config } from '../core/config';
 import { createReport } from '../core/report';
 import type { Report } from '../core/types';
 import type { Site } from '../crawl/crawler';
+import { STOP_WORDS, wordsOf } from '../page/keyword';
 import type { Page } from '../page/parse';
-
-export const STOP_WORDS = new Set(
-  `a an and are as at be but by can do for from has have how i if in is it its more my new no not of on or our out so than that the
-  their there they this to up us was we what when which who why will with you your all about get one other over any use using
-  au aux avec ce ces cet cette comme comment dans de des du elle en est et eux il ils je la le les leur leurs lui ma mais mes moi mon
-  ne nos notre nous on ou où par pas plus pour pourquoi qu que quel quelle quels qui sa sans se ses si son sont sur ta te tes toi ton tous tout toute
-  toutes tu un une vos votre vous y à été être c d j l m n s t`.split(/\s+/),
-);
-
-/** Accents may be separate characters, that some alphabets always need. */
-const words = (text: string) => text.normalize('NFC').toLowerCase().replace(/[’']/g, ' ').match(/[\p{L}\p{N}\p{M}]+/gu) ?? [];
 
 /** Same for "audit" and "audits", "référencement" and "referencement". */
 export const topicKey = (phrase: string) =>
@@ -21,7 +11,7 @@ export const topicKey = (phrase: string) =>
 
 /** Phrases of one to three words that do not start or end with a stop word. */
 export function phrases(text: string): Set<string> {
-  const list = words(text);
+  const list = wordsOf(text);
   const found = new Set<string>();
   for (let size = 1; size <= 3; size++) {
     for (let i = 0; i + size <= list.length; i++) {
