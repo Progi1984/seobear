@@ -6,8 +6,8 @@ test('extracts links relative to <base> and drops non-HTTP ones', () => {
   const page = pageFrom(`<base href="https://example.com/dir/"><a href="a#x"> A <b>b</b></a><a href="mailto:x@y.z">m</a>
     <a href="/c" rel="nofollow noopener"><img src="i.png" alt="Alt"></a>`);
   expect(page.links).toEqual([
-    { url: 'https://example.com/dir/a', text: 'A b', rel: [] },
-    { url: 'https://example.com/c', text: 'Alt', rel: ['nofollow', 'noopener'] },
+    { url: 'https://example.com/dir/a', text: 'A b', rel: [], inContent: true },
+    { url: 'https://example.com/c', text: 'Alt', rel: ['nofollow', 'noopener'], inContent: true },
   ]);
 });
 
@@ -70,4 +70,11 @@ test('does not read a missing address as the page itself', () => {
 test('lists the images of srcset', () => {
   const page = pageFrom('<img src="/a" srcset="/b 1x, https://x.com/c,w_2.png 2x,/d"><picture><source srcset="/e"></picture>');
   expect(page.imageCandidates).toEqual(['https://example.com/b', 'https://x.com/c,w_2.png', 'https://example.com/d', 'https://example.com/e']);
+});
+
+test('separates the content from menus and links', () => {
+  const page = pageFrom('<body><nav><a href="/m">Menu</a></nav><main><h1>Title</h1><p>Some <a href="/x">linked words</a> here</p></main><footer>Foot</footer></body>');
+  expect(page.links.map((l) => l.inContent)).toEqual([false, true]);
+  expect(page.mainText.replace(/[| ]+/g, ' ')).toBe('Title Some linked words here');
+  expect(page.linkableText.split('|').map((part) => part.trim()).filter(Boolean)).toEqual(['Some', 'here']);
 });

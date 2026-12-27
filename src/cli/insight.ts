@@ -2,10 +2,12 @@ import type { Command } from 'commander';
 import { Crux, cruxReport } from '../api/crux';
 import { periods, SearchConsole, siteProperty } from '../api/searchConsole';
 import { crawlCommand } from '../commands/crawl';
+import { linkSuggestions } from '../commands/linkSuggestions';
 import { planReport } from '../commands/plan';
 import { readReport } from '../core/baseline';
 import type { Config } from '../core/config';
 import type { Finding, Report } from '../core/types';
+import { crawl, type Site } from '../crawl/crawler';
 import { bareHost, parseTarget, UsageError } from '../utils/target';
 import {
   crawlOptions, crawlProgress, positiveInt, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
@@ -47,7 +49,24 @@ export async function fieldData(crux: Crux, origin: string, config: Config): Pro
   }
 }
 
+export async function crawlSite(input: string, flags: SiteFlags, config: Config): Promise<Site> {
+  const start = parseTarget(input);
+  const { onProgress, clear } = crawlProgress();
+  const options = { ...crawlOptions(flags, config), checkExternal: false, checkResources: false };
+  return withLoader(flags, start, config, (client, loadPage) =>
+    crawl(start.href, options, { client, loadPage, onProgress })).finally(clear);
+}
+
 export function registerInsightCommands(program: Command): void {
+  withSiteOptions(
+    program
+      .command('links <url>')
+      .description('Internal links to add: pages that mention the topic of another one without linking to it')
+      .option('--per-page <n>', 'suggestions for each target page', positiveInt, 5)
+      .option('--limit <n>', 'rows to display', positiveInt, 50),
+  ).action((url: string, o: SiteFlags & { perPage: number; limit: number }) =>
+    runReport(o, async (config) => linkSuggestions(await crawlSite(url, o, config), o, config)));
+
   withSiteOptions(
     program
       .command('plan <url>')
