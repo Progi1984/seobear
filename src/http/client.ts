@@ -59,6 +59,8 @@ export interface HttpClientOptions {
 export interface RequestOptions {
   method?: string;
   headers?: Record<string, string>;
+  /** Default `accept` header: the one chosen by the user comes first. */
+  accept?: string;
   body?: string;
   /** Stops the request, its redirects and its retries. */
   signal?: AbortSignal;
@@ -215,7 +217,7 @@ export class HttpClient {
     const maxBytes = request.maxBytes ?? this.options.maxBytes;
     // Credentials must not leak to third parties through links or redirects.
     const custom = headersFor(new URL(url)) ? headers : {};
-    const sent: Record<string, string> = { 'user-agent': userAgent, accept: '*/*', ...publicHeaders, ...custom, ...request.headers };
+    const sent: Record<string, string> = { 'user-agent': userAgent, accept: request.accept ?? '*/*', ...publicHeaders, ...custom, ...request.headers };
     if (cookies) sent.cookie = sent.cookie ? `${sent.cookie}; ${cookies}` : cookies;
     const timeout = AbortSignal.timeout(timeoutMs);
     const response = await fetchImpl(url, {

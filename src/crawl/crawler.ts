@@ -53,6 +53,8 @@ export interface Checked {
   status?: number;
   error?: string;
   bytes?: number;
+  /** Content type. */
+  type?: string;
 }
 
 export interface Site {
@@ -104,16 +106,20 @@ export interface CrawlDependencies {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** Like a browser: many servers choose the format of an image from this header. */
+const IMAGE_ACCEPT = 'image/avif,image/webp,*/*;q=0.8';
+
 interface CheckOptions {
   /** Called before each request. */
   pace?: () => Promise<void>;
   follow?: (url: string) => boolean;
+  accept?: string;
 }
 
-async function checkUrl(client: HttpClient, url: string, { pace, follow }: CheckOptions = {}): Promise<Checked> {
+async function checkUrl(client: HttpClient, url: string, { pace, follow, accept }: CheckOptions = {}): Promise<Checked> {
   const request = async (method: string) => {
     await pace?.();
-    return client.request(url, { method, follow });
+    return client.request(url, { method, accept, follow });
   };
   // Many servers do not implement HEAD properly: some cut the connection.
   const head = async () => {
@@ -128,7 +134,12 @@ async function checkUrl(client: HttpClient, url: string, { pace, follow }: Check
   try {
     const response = (await head()) ?? (await request('GET'));
     const length = Number(response.headers['content-length']);
-    return { finalUrl: response.refusedRedirect ?? response.url, status: response.status, bytes: length > 0 ? length : undefined };
+    return {
+      finalUrl: response.refusedRedirect ?? response.url,
+      status: response.status,
+      bytes: length > 0 ? length : undefined,
+      type: response.headers['content-type'],
+    };
   } catch (error) {
     return { error: message(error) };
   }
@@ -317,6 +328,7 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
   }
 
   /** `isExcluded` tells which addresses must not be requested, nor reached through a redirect. */
+  const images = new Set(pages.flatMap((p) => p.images.map((i) => i.src)));
   const check = async (urls: Iterable<string>, results: Map<string, Checked>, isExcluded: (url: string) => boolean = () => false) =>
     forEachLimit(urls, options.concurrency, async (url) => {
       if (isExcluded(url)) return void site.trackers.add(url);
@@ -324,7 +336,7 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
       if (known) return void results.set(url, known);
       const isOwn = isInternal(url);
       const follow = (target: string) => !isExcluded(target) && (!isOwn || !isInternal(target) || isPermitted(target));
-      const result = await checkUrl(client, url, { follow, ...(isOwn ? { pace } : {}) });
+      const result = await checkUrl(client, url, { follow, accept: images.has(url) ? IMAGE_ACCEPT : undefined, ...(isOwn ? { pace } : {}) });
       store?.addCheck(url, result);
       results.set(url, result);
     });
@@ -332,7 +344,7 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
     await check(new Set(pages.flatMap((p) => p.links.map((l) => l.url)).filter((u) => !isInternal(u))), site.external, options.isTrackingLink);
   }
   if (options.checkResources) {
-    const resources = pages.flatMap((p) => [...p.resources, ...p.images.map((i) => i.src)]);
+    const resources = pages.flatMap((p) => [...p.resources]).concat([...images]);
     await check(new Set(resources.filter((url) => url && (!isInternal(url) || isPermitted(url)))), site.resources, (url) => options.isTracker?.(url, origin) ?? false);
   }
   // As many as pages at most: a site in sixty languages has thousands of alternates.

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Hop, HttpResult } from '../http/client';
-import { attr, BOILERPLATE, childrenOf, descendants, HIDDEN, iconLabel, INLINE, isElement, isSkipped, parseHtml, textOf, type Element, type Node } from './dom';
+import { readControls, type Controls } from './controls';
+import { attr, BOILERPLATE, childrenOf, descendants, HIDDEN, iconLabel, INLINE, isConcealed, isElement, isSkipped, parseHtml, textOf, type Element, type Node } from './dom';
 
 export interface Link {
   url: string;
@@ -14,6 +15,10 @@ export interface Image {
   /** null when the attribute is missing; an empty alt marks a decorative image. */
   alt: string | null;
   hasSize: boolean;
+  /** Several sizes to choose from: srcset, or the sources of a <picture>. */
+  responsive: boolean;
+  /** Also offered in WebP or AVIF by a <picture>. */
+  hasModernSource: boolean;
   /** In the text of the page, rather than in a menu or a footer. */
   inContent: boolean;
 }
@@ -23,6 +28,8 @@ export interface Block {
   /** Of headings only. */
   level?: number;
   text: string;
+  /** Has a link that may be a source. */
+  linked?: boolean;
 }
 export interface JsonLd {
   items: Record<string, unknown>[];
@@ -70,6 +77,9 @@ export interface Page {
   metaRefresh?: string;
   links: Link[];
   images: Image[];
+  /** First large image of the content, when little text comes before it: probably the main one on screen. */
+  mainImage?: { src: string; lazy: boolean };
+  controls: Controls;
   /** Scripts, stylesheets, frames and media loaded by the page. */
   resources: string[];
   /** Images listed in srcset: the browser loads one of them. */
@@ -226,15 +236,25 @@ const isSentence = (text: string) => /\p{L}/u.test(text) && (/[.!?…:。！？]
 const isLayout = (el: Element) =>
   /^(presentation|none)$/.test(attr(el, 'role') ?? '') || descendants(el).some((d) => /^(h[1-6]|table)$/.test(d.tagName));
 
+/** A link to another page or to a note, rather than to the top of the page or to a mail box. */
+function isSourceLink(el: Element): boolean {
+  if (el.tagName !== 'a') return false;
+  const href = attr(el, 'href')?.trim() ?? '';
+  if (href.startsWith('#')) return /^#.*(fn|note|ref|source|cit|bib)/i.test(href) || /^[[(]?\d+[\])]?$/.test(textOf(el).trim());
+  return href !== '' && !/^(mailto|tel|javascript|sms):/i.test(href);
+}
+
 function readBlocks(root: Element, skip: ReadonlySet<string>): Block[] {
   const ignored = new Set([...skip, ...NOT_A_BLOCK]);
   const blocks: Block[] = [];
   let loose = '';
   let isAfterBreak = false;
+  let looseLink = false;
   const flush = () => {
     const text = clean(loose);
-    if (isSentence(text)) blocks.push({ type: 'paragraph', text });
+    if (isSentence(text)) blocks.push({ type: 'paragraph', text, ...(looseLink ? { linked: true } : {}) });
     loose = '';
+    looseLink = false;
   };
   // null marks the end of a container.
   const stack: (Node | null)[] = [...childrenOf(root)].reverse();
@@ -260,8 +280,9 @@ function readBlocks(root: Element, skip: ReadonlySet<string>): Block[] {
       flush();
       // Paragraphs of a list or a table are part of it.
       const text = clean(textOf(node));
-      if (text) blocks.push({ type, text, ...(level ? { level } : {}) });
+      if (text) blocks.push({ type, text, ...(level ? { level } : {}), ...(descendants(node).some(isSourceLink) ? { linked: true } : {}) });
     } else {
+      looseLink ||= isSourceLink(node);
       if (!IN_TEXT.has(tag)) {
         flush();
         stack.push(null);
@@ -272,6 +293,33 @@ function readBlocks(root: Element, skip: ReadonlySet<string>): Block[] {
   }
   flush();
   return blocks;
+}
+
+/** Words that may come before the main image. */
+const WORDS_ABOVE = 60;
+/** Smaller images are icons, logos and portraits. */
+const MIN_MAIN_WIDTH = 250;
+
+/** Undefined when an image that comes first may be the main one, but does not tell its size. */
+function findMainImage(root: Element): Element | undefined {
+  // Without <main>, the header is the one of the site, with its logo.
+  const skip = new Set([...HIDDEN, 'nav', ...(root.tagName === 'body' ? ['header', 'footer', 'aside'] : [])]);
+  let words = 0;
+  const stack: Node[] = [...childrenOf(root)].reverse();
+  while (stack.length && words <= WORDS_ABOVE) {
+    const node = stack.pop()!;
+    if (node.nodeName === '#text' && 'value' in node) words += countWords(node.value);
+    if (!isElement(node) || isSkipped(node, skip) || isConcealed(node)) continue;
+    if (node.tagName === 'img') {
+      const width = attr(node, 'width')?.trim() ?? '';
+      const isIcon = /\.svg([?#]|$)|^data:image\/svg/i.test(attr(node, 'src') ?? '');
+      if (/^\d+(\.\d+)?(px)?$/.test(width)) {
+        if (Number.parseFloat(width) >= MIN_MAIN_WIDTH) return node;
+      } else if (!isIcon) return undefined;
+    }
+    stack.push(...[...childrenOf(node)].reverse());
+  }
+  return undefined;
 }
 
 /** Extracts everything the rules need. `renderedHtml` replaces the body after JavaScript rendering. */
@@ -348,16 +396,25 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     };
   });
 
-  const images: Image[] = byTag('img').map((el) => {
+  const imageUrl = (el: Element) => {
     const src = attr(el, 'src') ?? attr(el, 'data-src') ?? '';
+    return !src.trim() || src.startsWith('data:') ? '' : (absoluteUrl(src, base) ?? '');
+  };
+  const images: Image[] = byTag('img').map((el) => {
+    const parent = el.parentNode;
+    const sources = parent && isElement(parent) && parent.tagName === 'picture' ? childrenOf(parent).filter(isElement).filter((n) => n.tagName === 'source') : [];
     const style = attr(el, 'style') ?? '';
     return {
-      src: !src.trim() || src.startsWith('data:') ? '' : (absoluteUrl(src, base) ?? ''),
+      src: imageUrl(el),
       alt: attr(el, 'alt') ?? null,
       hasSize: Boolean((attr(el, 'width') && attr(el, 'height')) || /aspect-ratio|height\s*:/.test(style)),
+      responsive: [el, ...sources].some((n) => Boolean(attr(n, 'srcset') ?? attr(n, 'data-srcset'))),
+      hasModernSource: sources.some((n) => /webp|avif|jxl/i.test(`${attr(n, 'type') ?? ''} ${attr(n, 'srcset') ?? ''}`)),
       inContent: mainElements.has(el),
     };
   });
+
+  const mainImage = main && findMainImage(main);
 
   const resources = [
     ...values(byTag('script', 'iframe', 'video', 'audio', 'source', 'embed'), 'src'),
@@ -417,6 +474,8 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     metaRefresh: httpEquiv('refresh')[0],
     links,
     images,
+    ...(mainImage ? { mainImage: { src: imageUrl(mainImage), lazy: attr(mainImage, 'loading')?.toLowerCase() === 'lazy' } } : {}),
+    controls: readControls(body),
     resources: [...new Set(resources)],
     imageCandidates: [...new Set(imageCandidates)],
     jsonLd,

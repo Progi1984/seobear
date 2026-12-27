@@ -15,6 +15,13 @@ description: Crawl a whole site or audit a few pages, compare two crawls and res
 | [`doctor:www`](../reference/commands.md#doctorwww) | www and non-www must end on a single host (`--prefer www\|apex\|any`) |
 | [`rules`](../reference/commands.md#rules) | Lists every rule (`--json` for tools) |
 
+Three rules are about how images load:
+
+- `image-lazy-main`: the main image must not have `loading="lazy"`, which delays it. It is the first image of the content with a `width` of 250 or more, near the top. Nothing is reported when an image without `width` comes first, as it may be the main one.
+- `image-format` and `image-responsive`: images above 100 KB should come in WebP or AVIF, and in several sizes. They need `crawl`, which reads the weight of images.
+
+Buttons and form fields are checked too: screen readers and AI agents that act for a visitor need their name. Click handlers added by a script cannot be seen, only the `onclick` attribute.
+
 Every problem has a rule, listed in the [reference](../reference/rules.md).
 
 ## Crawling
