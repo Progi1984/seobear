@@ -4,10 +4,12 @@ import { periods, SearchConsole, siteProperty } from '../api/searchConsole';
 import { crawlCommand } from '../commands/crawl';
 import { linkSuggestions } from '../commands/linkSuggestions';
 import { planReport } from '../commands/plan';
+import { schemaReport } from '../commands/schema';
 import { readReport } from '../core/baseline';
 import type { Config } from '../core/config';
 import type { Finding, Report } from '../core/types';
-import { crawl, type Site } from '../crawl/crawler';
+import { crawl, type PageLoader, type Site } from '../crawl/crawler';
+import { stripControl } from '../utils/output';
 import { bareHost, parseTarget, UsageError } from '../utils/target';
 import {
   crawlOptions, crawlProgress, positiveInt, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
@@ -57,7 +59,28 @@ export async function crawlSite(input: string, flags: SiteFlags, config: Config)
     crawl(start.href, options, { client, loadPage, onProgress })).finally(clear);
 }
 
+/** Runs a task on pages of a single host, with the network options. */
+async function onPages(urls: string[], flags: NetworkOptions & RenderFlag & TrackerFlag, config: Config, task: (urls: string[], loadPage: PageLoader) => Promise<Report>) {
+  const targets = urls.map((u) => parseTarget(u));
+  if (new Set(targets.map((t) => t.host)).size > 1) throw new UsageError('All URLs must be on the same host');
+  return withLoader(flags, targets[0], config, (_, loadPage) => task(targets.map((t) => t.href), loadPage));
+}
+
 export function registerInsightCommands(program: Command): void {
+  withReportOptions(
+    withRenderOption(withNetworkOptions(program.command('schema <urls...>').description('Propose the JSON-LD that pages lack, from their own content'))),
+  ).action((urls: string[], o: ReportOptions & NetworkOptions & RenderFlag & TrackerFlag) =>
+    runReport(o, async (config) => {
+      const report = await onPages(urls, o, config, (list, loadPage) => schemaReport(list, loadPage, config));
+      if (o.format === 'console') {
+        for (const { url, script } of report.data!.proposals as { url: string; script: string | null }[]) {
+          // Line by line: page content must not drive the terminal.
+          if (script) console.log(`<!-- ${stripControl(url)} -->\n${script.split('\n').map(stripControl).join('\n')}\n`);
+        }
+      }
+      return report;
+    }));
+
   withSiteOptions(
     program
       .command('links <url>')
