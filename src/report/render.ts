@@ -5,8 +5,9 @@ import type { Finding, PageChanges, Report, RuleMeta, Section, Severity, Table }
 import { paint, stripControl as safe, type Color } from '../utils/output';
 import { bareHost } from '../utils/target';
 import { groupBy } from '../utils/group';
+import { toDashboard } from './dashboard';
 
-export const FORMATS = ['console', 'json', 'junit', 'sarif', 'markdown', 'html', 'csv'] as const;
+export const FORMATS = ['console', 'json', 'junit', 'sarif', 'markdown', 'html', 'csv', 'dashboard'] as const;
 export type Format = (typeof FORMATS)[number];
 
 const MAX_DETAILS = 10;
@@ -295,5 +296,6 @@ export function render(full: Report, format: Format, rules: RuleMeta[]): string 
     case 'markdown': return renderMarkdown(report, rules);
     case 'html': return renderHtml(report, rules);
     case 'csv': return renderCsv(report);
+    case 'dashboard': return toJson(toDashboard(report, rules));
   }
 }

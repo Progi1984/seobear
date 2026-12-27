@@ -90,7 +90,7 @@ The report is printed in the `--format` of your choice. `--report <format>=<file
 seobear audit https://example.com --report junit=seo.xml --report html=seo.html
 ```
 
-Formats: `console`, `json`, `junit`, `sarif`, `markdown`, `html`, `csv`.
+Formats: `console`, `json`, `junit`, `sarif`, `markdown`, `html`, `csv`, `dashboard`. The last one is a [short JSON for your own dashboard](guide/dashboard.md).
 
 ## Exit codes
 

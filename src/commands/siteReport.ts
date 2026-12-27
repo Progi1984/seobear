@@ -121,14 +121,18 @@ export async function fullReport(
 
   let planned = crawl;
   let vitals = crux?.findings.filter((f) => f.severity !== 'info');
+  let all = createReport(base, config).findings;
+  const inCrawl = new Set(crawl.findings.map(placeOf));
+  const inVitals = new Set(vitals?.map(placeOf));
   if (options.baseline) {
-    const added = applyBaseline(createReport(base, config), options.baseline).findings;
-    const inCrawl = new Set(crawl.findings.map(placeOf));
-    const inVitals = new Set(vitals?.map(placeOf));
-    planned = { ...crawl, findings: added.filter((f) => inCrawl.has(placeOf(f))) };
-    vitals = vitals && added.filter((f) => inVitals.has(placeOf(f)));
+    all = applyBaseline(createReport(base, config), options.baseline).findings;
+    planned = { ...crawl, findings: all.filter((f) => inCrawl.has(placeOf(f))) };
+    vitals = vitals && all.filter((f) => inVitals.has(placeOf(f)));
   }
-  const plan = planReport({ crawl: planned, traffic: extras.traffic, vitals }, Infinity, config);
+  const planOf = (findings: Finding[]) => planReport({ crawl: { ...planned, findings }, traffic: extras.traffic, vitals }, Infinity, config);
+  const plan = planOf(planned.findings);
+  // The other parts have their own section, but a dashboard wants everything in one list.
+  const { actions } = planOf([...planned.findings, ...all.filter((f) => !inCrawl.has(placeOf(f)) && !inVitals.has(placeOf(f)))]).data!;
   if (!extras.traffic?.length) plan.table = withoutTraffic(plan.table!);
 
   const pages = (crawl.data!.pages as PageData[]).filter((p) => p.status < 300).sort((a, b) => b.pageRank - a.pageRank);
@@ -153,5 +157,5 @@ export async function fullReport(
     ...(citability ? [section('Ease of quoting for AI assistants', 'Lowest scores first. Editorial hints: engines do not publish their criteria.', citability)] : []),
     ...added.map((r) => section(`${r.command}: ${r.target}`, `Saved report of ${String(r.generatedAt ?? 'unknown date').slice(0, 10)}.`, r, ADDED_ROWS)),
   ];
-  return createReport({ ...base, table: plan.table, sections }, config);
+  return createReport({ ...base, table: plan.table, sections, data: { ...base.data, actions } }, config);
 }

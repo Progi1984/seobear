@@ -169,6 +169,6 @@ export function planReport(input: PlanInput, limit: number, config: Config): Rep
         a.score, a.action, EFFORT[a.effort] ?? '-', a.pages.length, a.impressions, a.gain ? `+${a.gain}` : '', a.pages[0] ?? '-',
       ]),
     },
-    data: { actions },
+    data: { actions, truncated: crawl.data?.truncated === true },
   }, config);
 }
