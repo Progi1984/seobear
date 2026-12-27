@@ -1,0 +1,56 @@
+name: seobear
+description: SEO audit of a page or a site, without any account
+branding:
+  icon: search
+  color: green
+
+inputs:
+  url:
+    description: Page or site to audit
+    required: true
+  command:
+    description: seobear command that takes a URL first (crawl, audit, gsc:performance...)
+    default: crawl
+  args:
+    description: Extra arguments, one option per line, without quotes (--fail-on warning)
+    default: ''
+  summary:
+    description: Add the report to the job summary
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Look for Node.js
+      id: node
+      shell: bash
+      run: |
+        if ! command -v node > /dev/null; then exit 0; fi
+        node -e '
+          const [major, minor] = process.versions.node.split(".").map(Number);
+          const isRecent = major > 20 || (major === 20 && minor >= 19);
+          console.log(`recent=${isRecent}\ndirectory=${require("path").dirname(process.execPath)}`);
+        ' >> "$GITHUB_OUTPUT"
+    - if: steps.node.outputs.recent != 'true'
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - name: Install seobear
+      shell: bash
+      # The compiler is needed, even in a job that sets NODE_ENV=production.
+      run: cd "$GITHUB_ACTION_PATH" && npm ci --include=dev --no-audit --no-fund && npm run build
+    - name: Run seobear
+      shell: bash
+      env:
+        SEOBEAR_URL: ${{ inputs.url }}
+        SEOBEAR_COMMAND: ${{ inputs.command }}
+        SEOBEAR_ARGS: ${{ inputs.args }}
+        SEOBEAR_SUMMARY: ${{ inputs.summary }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action.sh"
+    - name: Restore the Node.js of the job
+      if: always() && steps.node.outputs.recent == 'false'
+      shell: bash
+      env:
+        NODE_DIRECTORY: ${{ steps.node.outputs.directory }}
+      run: echo "$NODE_DIRECTORY" >> "$GITHUB_PATH"

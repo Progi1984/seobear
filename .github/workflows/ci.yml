@@ -15,8 +15,8 @@ jobs:
       matrix:
         node: [20, 22, 24]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -26,3 +26,38 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node dist/index.js --version
+
+  action:
+    runs-on: ubuntu-latest
+    env:
+      # The action must work in the jobs of others, and leave their Node.js as it was.
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 18
+      - uses: ./
+        with:
+          url: https://example.com
+          command: audit
+          args: |
+            --render
+            --fail-on never
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - run: node --version | grep '^v18'
+      - uses: ./
+        with:
+          url: github.com
+          command: doctor:https
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t seobear .
+      - run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" seobear audit https://example.com --fail-on never --report json=seo.json
+      - run: test -s seo.json
+      # As GitLab does.
+      - run: echo 'seobear --version' | docker run --rm -i --entrypoint '' seobear sh
