@@ -3,6 +3,7 @@ import { toFindings } from '../core/report';
 import type { Finding, Issue, RuleMeta, RuleOutput } from '../core/types';
 import type { Page } from '../page/parse';
 import type { Checked, Site } from './crawler';
+import { nearDuplicates } from './similarity';
 import { isAllowed } from './robots';
 
 export interface SiteRule extends RuleMeta {
@@ -146,6 +147,16 @@ export const SITE_RULES: SiteRule[] = [
     id: 'duplicate-content', severity: 'warning', category: 'content',
     description: 'Identical pages should declare a common canonical URL',
     check: (site) => duplicates(indexablePages(site), 'content', (p) => (p.wordCount ? p.contentHash : undefined)),
+  },
+  {
+    id: 'near-duplicate', severity: 'warning', category: 'content',
+    description: 'Almost identical pages compete with each other: merge them or make them different',
+    check: (site, t) =>
+      nearDuplicates(indexablePages(site), t.nearDuplicatePercent).map(({ page, others }) => ({
+        url: page.url,
+        message: `${others.length} page(s) with almost the same text`,
+        details: others.map((o) => `${o.page.url} (${o.percent}%${o.isIncluded ? ' of the shorter one' : ''})`),
+      })),
   },
 
   // Indexing

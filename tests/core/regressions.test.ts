@@ -64,6 +64,12 @@ test('groups of duplicates do not depend on the order of the pages', () => {
   expect(compare(report([group('/a', '/b')]), report([group('/a', '/c')]))).toMatchObject({ added: [`2 pages | ${prod}/a | ${prod}/c`], fixed: 1 });
 });
 
+test('almost identical pages are compared as groups', () => {
+  const group = (path: string, ...others: string[]) => finding('near-duplicate', prod + path, `${others.length} page(s)`, others.map((o) => prod + o));
+  expect(compare(report([group('/a', '/b (87%)')]), report([group('/b', '/a (89%)')]))).toMatchObject({ added: [], fixed: 0 });
+  expect(compare(report([group('/a', '/b (87%)')]), report([group('/0', '/a (88%)', '/b (87%)')])).added).toHaveLength(1);
+});
+
 test('finds the host of the site behind a redirect, and only this one', () => {
   const site = (origin: string, extra: Partial<Report> = {}) => report(
     [finding('r', `${origin}/a`, 'm', ['404 https://example.com.au/x', `http://${new URL(origin).host}/y`])], [{ url: `${origin}/` }], extra,

@@ -15,6 +15,7 @@ export const DEFAULT_THRESHOLDS = {
   maxRedirects: 1,
   maxDepth: 4,
   maxImageKb: 300,
+  nearDuplicatePercent: 80,
 };
 export type Thresholds = typeof DEFAULT_THRESHOLDS;
 
@@ -113,6 +114,8 @@ export function loadConfig(file: string | undefined, knownRules: ReadonlySet<str
     for (const [key, value] of Object.entries(raw.thresholds)) {
       if (!Object.hasOwn(DEFAULT_THRESHOLDS, key)) return fail(`unknown threshold "${key}"`);
       if (typeof value !== 'number' || value < 0) return fail(`threshold "${key}" must be a positive number`);
+      // Any two texts of the same language share many words.
+      if (key === 'nearDuplicatePercent' && (value < 50 || value > 100)) return fail(`threshold "${key}" must be from 50 to 100`);
       config.thresholds[key as keyof Thresholds] = value;
     }
   }

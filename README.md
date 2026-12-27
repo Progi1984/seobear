@@ -18,7 +18,7 @@ node dist/index.js --help
 | `doctor:https <domain>` | HTTP must redirect to a working HTTPS page of the same site |
 | `doctor:www <domain>` | www and non-www must end on a single host (`--prefer www\|apex\|any`) |
 | `audit <urls...>` | Audits pages: indexing, content, links, images, structured data, hreflang, performance, security |
-| `crawl <url>` | Crawls a site and audits every page, plus broken links, redirects, orphans, duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
+| `crawl <url>` | Crawls a site and audits every page, plus broken links, redirects, orphans, exact and near duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
 | `plan <url>` | What to fix first: problems of the crawl, weighted by traffic (`--gsc`) and effort |
 | `links <url>` | Internal links to add, with their text: pages that mention the topic of another one without linking to it |
 | `lighthouse <urls...>` | Runs Lighthouse, lists every script with its weight and CPU time, and fails below `--min-performance`, `--min-seo`... or above `--max-js` |
@@ -37,6 +37,7 @@ seobear crawl https://example.com --max-pages 2000 --exclude '*/search*'
 - Pages that answer 401, 403 or 429 only refuse robots: they are counted in the report, not reported as broken.
 - External links and images, scripts and stylesheets are checked; disable with `--no-external` and `--no-resources`.
 - The JSON report lists every page with its depth, incoming links and internal PageRank.
+- `near-duplicate` compares the words of the texts, without menus, links and headings. It reports pages that share 80% of them (`nearDuplicatePercent`, from 50 to 100), or that include most of another page. Texts under 20 words, versions of a page linked with hreflang and exact copies, which `duplicate-content` reports, are left out.
 - The health score is the share of internal URLs without error.
 
 ### Action plan
@@ -313,7 +314,7 @@ Jenkins and others also read the `junit` format.
 
 `${NAME}` in headers is read from the environment. Headers and `--auth` are only sent to the audited host, and only over HTTPS unless you type the address with `http://`.
 
-Thresholds: `titleMin`, `titleMax`, `descriptionMin`, `descriptionMax`, `minWords`, `slowResponseMs`, `maxHtmlKb`, `maxUrlLength`, `maxRedirects`, `maxDepth`, `maxImageKb`.
+Thresholds: `titleMin`, `titleMax`, `descriptionMin`, `descriptionMax`, `minWords`, `slowResponseMs`, `maxHtmlKb`, `maxUrlLength`, `maxRedirects`, `maxDepth`, `maxImageKb`, `nearDuplicatePercent`.
 
 ## Exit codes
 
