@@ -16,6 +16,7 @@ export const DEFAULT_THRESHOLDS = {
   maxDepth: 4,
   maxImageKb: 300,
   nearDuplicatePercent: 80,
+  maxArticleMonths: 24,
 };
 export type Thresholds = typeof DEFAULT_THRESHOLDS;
 

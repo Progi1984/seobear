@@ -69,6 +69,17 @@ seobear plan https://example.com --crawl crawl.json --gsc example.com --crux
 
 `schema` writes the JSON-LD that a page lacks: product, article, breadcrumb, organization. It only uses what the page says: a missing or unusable value is listed, never guessed. Read the result again before you paste it. Nothing is proposed for pages in noindex or with another canonical, nor before an invalid block is repaired.
 
+### Who publishes, and when
+
+Five hints, all `info`: they help readers and engines, but none is a confirmed ranking factor.
+
+- `article-author` and `article-date`: articles should give theirs. Those of comments, reviews and related pages do not count.
+- `article-old`: last dated more than `maxArticleMonths` ago (24 by default). News are left out.
+- `publisher-missing`: the home page should describe its publisher in structured data, with `sameAs` links to its profiles on other sites.
+- `about-missing`: the home page should link to an about, contact or legal page.
+
+A page is an article when its metadata or its structured data say so. `og:type` alone is not enough, as many sites declare it everywhere.
+
 ### Citability
 
 `citability` gives each page a score: the share of the relevant checks that pass. The table says how many counted, as a short page is judged on fewer of them; `--format json` lists the result of each one.
@@ -339,7 +350,7 @@ Jenkins and others also read the `junit` format.
 
 `${NAME}` in headers is read from the environment. Headers and `--auth` are only sent to the audited host, and only over HTTPS unless you type the address with `http://`.
 
-Thresholds: `titleMin`, `titleMax`, `descriptionMin`, `descriptionMax`, `minWords`, `slowResponseMs`, `maxHtmlKb`, `maxUrlLength`, `maxRedirects`, `maxDepth`, `maxImageKb`, `nearDuplicatePercent`.
+Thresholds: `titleMin`, `titleMax`, `descriptionMin`, `descriptionMax`, `minWords`, `slowResponseMs`, `maxHtmlKb`, `maxUrlLength`, `maxRedirects`, `maxDepth`, `maxImageKb`, `nearDuplicatePercent`, `maxArticleMonths`.
 
 ## Exit codes
 

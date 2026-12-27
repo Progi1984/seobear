@@ -2,7 +2,8 @@ import type { Config, Thresholds } from '../core/config';
 import { toFindings } from '../core/report';
 import type { Finding, RuleMeta, RuleOutput } from '../core/types';
 import type { Page } from './parse';
-import { invalidValues, missingProperties } from './schema';
+import { invalidValues, isArticle, isNews, missingProperties } from './schema';
+import { datesOf, hasAuthor, lastDated } from './trust';
 
 export interface PageRule extends RuleMeta {
   /** `any` also runs on error pages and non-HTML files. */
@@ -362,6 +363,28 @@ export const PAGE_RULES: PageRule[] = [
     id: 'csp', severity: 'info', category: 'security',
     description: 'A Content-Security-Policy limits script injection',
     check: missingHeader('content-security-policy'),
+  },
+
+  // Trust: who speaks, and when
+  {
+    id: 'article-author', severity: 'info', category: 'trust',
+    description: 'Articles should name their author in the metadata or the structured data',
+    check: (p) => (isArticle(p) && !hasAuthor(p) ? 'No author in the metadata, the structured data or a rel="author" link' : undefined),
+  },
+  {
+    id: 'article-date', severity: 'info', category: 'trust',
+    description: 'Articles should give their publication or update date',
+    check: (p) => (isArticle(p) && !datesOf(p).length ? 'No date in the metadata, the structured data or a <time> tag' : undefined),
+  },
+  {
+    id: 'article-old', severity: 'info', category: 'trust',
+    description: 'Old articles should be reviewed, then updated with their date',
+    check: (p, t) => {
+      const latest = isArticle(p) && !isNews(p) ? lastDated(p) : undefined;
+      if (!latest) return undefined;
+      const months = Math.floor((Date.now() - latest.getTime()) / (30.44 * 86_400_000));
+      return months > t.maxArticleMonths ? `Last dated ${latest.toISOString().slice(0, 10)}` : undefined;
+    },
   },
 ];
 
