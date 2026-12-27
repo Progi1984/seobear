@@ -1,7 +1,7 @@
 import { closeSync, existsSync, openSync, unlinkSync, writeFileSync } from 'node:fs';
 import { InvalidArgumentError, Option, type Command } from 'commander';
 import { Renderer } from '../browser/renderer';
-import { createTrackerFilter, PRIVACY_HEADERS } from '../browser/trackers';
+import { createTrackerFilter, createTrackingLinkFilter, HIT_PATTERNS, PRIVACY_HEADERS } from '../browser/trackers';
 import { applyBaseline, readBaseline } from '../core/baseline';
 import { loadConfig, type Config } from '../core/config';
 import { ALL_RULES, RULE_IDS } from '../core/registry';
@@ -89,6 +89,7 @@ export function crawlOptions(flags: CrawlFlags & TrackerFlag, config: Config): C
     checkExternal: flags.external,
     checkResources: flags.resources,
     isTracker: trackerFilter(flags, config),
+    isTrackingLink: flags.allowTrackers ? undefined : createTrackingLinkFilter(config.blockTrackers),
   };
 }
 
@@ -138,14 +139,14 @@ function requestHeaders(options: NetworkOptions, config?: Config): Record<string
 
 /** HTTP client for the audited site: `target` limits where credentials are sent. */
 export function createClient(
-  options: NetworkOptions,
+  options: NetworkOptions & TrackerFlag,
   target: URL,
   config?: Config,
   scope = credentialScope(target),
 ): HttpClient {
   const headers = requestHeaders(options, config);
   if (options.insecure) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-  return new HttpClient({ timeoutMs: options.timeout, userAgent: options.userAgent, headers, headersFor: scope, publicHeaders: PRIVACY_HEADERS });
+  return new HttpClient({ timeoutMs: options.timeout, userAgent: options.userAgent, headers, headersFor: scope, publicHeaders: options.allowTrackers ? {} : PRIVACY_HEADERS });
 }
 
 /** A single host receives credentials: better stop than audit the login page of the others. */
@@ -164,7 +165,7 @@ export interface TrackerFlag {
 }
 
 export const withTrackerOption = (command: Command) =>
-  command.option('--allow-trackers', 'load Matomo, Google Analytics... (blocked by default: audits are not visits)');
+  command.option('--allow-trackers', 'let Matomo, Google Analytics... record the visit (blocked by default)');
 
 export const trackerFilter = (flags: TrackerFlag, config: Config) =>
   flags.allowTrackers ? undefined : createTrackerFilter(config.blockTrackers);
@@ -188,6 +189,7 @@ export async function withLoader<T>(
     headersFor: credentialScope(target),
     insecure: options.insecure,
     isTracker: trackerFilter(options, config),
+    trackingPatterns: options.allowTrackers ? [] : [...HIT_PATTERNS, ...config.blockTrackers],
   });
   try {
     return await task(client, renderer.load);

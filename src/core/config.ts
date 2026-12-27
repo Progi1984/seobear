@@ -61,6 +61,17 @@ export function isFailOn(value: unknown): value is FailOn {
   return value === 'never' || SEVERITIES.includes(value as Severity);
 }
 
+/** "stats.example.com" and "https://stats.example.com" mean the whole host: as they are, they would match nothing. */
+function trackerPatterns(value: string): string[] {
+  const pattern = value.trim();
+  if (pattern.startsWith('*')) return [pattern];
+  if (pattern.startsWith('/')) return [`*://*${pattern}`];
+  const [scheme, address] = pattern.includes('://') ? pattern.split(/(?<=:\/\/)/, 2) : ['', pattern];
+  const isHost = !/[/*]/.test(address.replace(/\/$/, ''));
+  const full = isHost ? `${address.replace(/\/$/, '')}/*` : address;
+  return scheme ? [`${scheme}${full}`] : [`*://${full}`, `*://*.${full}`];
+}
+
 /** Loads `seobear.config.json`, or the given file. `knownRules` catches typos in rule names. */
 export function loadConfig(file: string | undefined, knownRules: ReadonlySet<string>, cwd = process.cwd()): Config {
   const path = resolve(cwd, file ?? CONFIG_FILE);
@@ -130,10 +141,10 @@ export function loadConfig(file: string | undefined, knownRules: ReadonlySet<str
     }
   }
   if (raw.blockTrackers !== undefined) {
-    if (!Array.isArray(raw.blockTrackers) || raw.blockTrackers.some((v) => typeof v !== 'string')) {
+    if (!Array.isArray(raw.blockTrackers) || raw.blockTrackers.some((v) => typeof v !== 'string' || !v.trim())) {
       return fail('blockTrackers must be a list of URL patterns');
     }
-    config.blockTrackers = raw.blockTrackers;
+    config.blockTrackers = raw.blockTrackers.flatMap(trackerPatterns);
   }
   if (raw.crawl !== undefined) {
     if (!isObject(raw.crawl)) return fail('crawl must be an object');

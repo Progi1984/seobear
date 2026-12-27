@@ -19,7 +19,7 @@ node dist/index.js --help
 | `doctor:www <domain>` | www and non-www must end on a single host (`--prefer www\|apex\|any`) |
 | `audit <urls...>` | Audits pages: indexing, content, links, images, structured data, hreflang, performance, security |
 | `crawl <url>` | Crawls a site and audits every page, plus broken links, redirects, orphans, duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
-| `lighthouse <urls...>` | Runs Lighthouse and fails below `--min-performance`, `--min-seo`... |
+| `lighthouse <urls...>` | Runs Lighthouse, lists every script with its weight and CPU time, and fails below `--min-performance`, `--min-seo`... or above `--max-js` |
 | `diff <before.json> <after.json>` | Compares two JSON reports: new and fixed problems, pages added or removed, changed titles, canonicals... |
 | `rules` | Lists every rule (`--json` for tools) |
 
@@ -148,10 +148,18 @@ No free source gives search volumes, or the traffic and full backlinks of other 
 
 ## Your statistics stay clean
 
-Audits are never counted as visits. By default, `--render`, `lighthouse` and the check of images and scripts do not load Matomo (cloud or self-hosted), Google Analytics, Tag Manager, Plausible, Piano, Hotjar, Clarity, advertising pixels and similar tools. Every request also carries the `DNT` and `Sec-GPC` headers.
+By default, audits do not count as visits in Matomo (cloud or self-hosted), Google Analytics, Tag Manager, Plausible, Piano, Hotjar, Clarity, advertising pixels and similar tools. Except with `lighthouse`, that measures pages as visitors get them, requests also carry the `DNT` and `Sec-GPC` headers.
 
-- For a tracker served from an unusual address, add it to `seobear.config.json`: `"blockTrackers": ["https://stats.example.com/*"]`.
-- `--allow-trackers` loads them, for instance to measure their weight with Lighthouse, or when Tag Manager adds content to your pages.
+| Command | Scripts of these tools | Statistics they send |
+|---|---|---|
+| `lighthouse` | Loaded and run: scores include their real cost | Blocked |
+| `--render`, check of images and scripts | Not loaded | Blocked |
+
+Links of advertisements and links that record a visit are not checked. The report of `crawl` tells how many addresses were left out.
+
+- For a tool with an unusual address, add it to `seobear.config.json`: `"blockTrackers": ["https://stats.example.com/collect*"]`. A host alone, such as `stats.example.com`, blocks all of it. Lighthouse blocks these patterns too: target the address that receives statistics to keep the script in the measure.
+- `--allow-trackers` blocks nothing, for instance when Tag Manager adds content to your pages.
+- A tool that is neither in the built-in list nor in `blockTrackers` can still record the visit. Self-hosted ones are recognised for Matomo and Google Analytics only.
 - Statistics computed from server logs still see the requests: filter the user agent `seobear`, or set your own with `--user-agent`. With `lighthouse`, pages are loaded by Chrome itself.
 
 ## Reports

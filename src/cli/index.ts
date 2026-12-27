@@ -1,6 +1,6 @@
 import { Command, CommanderError, Option } from 'commander';
 import { lighthouse } from '../browser/lighthouse';
-import { TRACKER_PATTERNS } from '../browser/trackers';
+import { HIT_PATTERNS } from '../browser/trackers';
 import { audit } from '../commands/audit';
 import { crawlCommand } from '../commands/crawl';
 import { diff } from '../commands/diff';
@@ -50,6 +50,7 @@ interface LighthouseFlags {
   runs: number;
   timeout: number;
   desktop?: boolean;
+  maxJs?: number;
   minPerformance?: number;
   minAccessibility?: number;
   minBestPractices?: number;
@@ -132,6 +133,7 @@ export function buildProgram(): Command {
       .option('--runs <n>', 'runs per page, the median one is kept', positiveInt, 3)
       .option('--timeout <ms>', 'time allowed for each run', positiveInt, 180_000)
       .option('--desktop', 'emulate a desktop instead of a phone')
+      .option('--max-js <kb>', 'fail when the page loads more JavaScript, trackers included', positiveInt)
       .option('--min-performance <score>', 'fail below this score, from 0 to 100', percentage)
       .option('--min-accessibility <score>', 'fail below this score, from 0 to 100', percentage)
       .option('--min-best-practices <score>', 'fail below this score, from 0 to 100', percentage)
@@ -149,8 +151,8 @@ export function buildProgram(): Command {
     if (process.env.SEOBEAR_AUTH || Object.keys(config.headers).length) {
       warn('Lighthouse does not receive SEOBEAR_AUTH nor the headers of the configuration: it would send them to third parties');
     }
-    const blocked = options.allowTrackers ? [] : [...TRACKER_PATTERNS, ...config.blockTrackers];
-    const settings = { runs: options.runs, timeoutMs: options.timeout, desktop: options.desktop ?? false, blocked, minimum };
+    const blocked = options.allowTrackers ? [] : [...HIT_PATTERNS, ...config.blockTrackers];
+    const settings = { runs: options.runs, timeoutMs: options.timeout, desktop: options.desktop ?? false, maxJsKb: options.maxJs, blocked, minimum };
     const { report, failures } = await lighthouse(urls, settings, config);
     publishAudit(report, failures, options, config);
   });

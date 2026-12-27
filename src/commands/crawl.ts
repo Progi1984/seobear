@@ -39,6 +39,7 @@ export function siteReport(site: Site, target: string, config: Config): Report {
         'HTML pages': pages.filter((p) => p.isHtml && p.status < 300).length,
         'External links checked': site.external.size,
         'Resources checked': site.resources.size,
+        ...(site.trackers.size ? { 'Trackers, not requested': site.trackers.size } : {}),
         'Sitemap URLs': site.sitemap.urls.length,
         ...(refused ? { 'Pages that refuse robots, not audited': refused } : {}),
         ...(site.truncated ? { Crawl: 'partial, orphan pages are not reported' } : {}),
