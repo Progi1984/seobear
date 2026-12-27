@@ -13,6 +13,6 @@ export function siteFrom(pages: Record<string, string>, origin = 'https://exampl
     pages: new Map(list.map((p) => [p.url, p])),
     visits: new Map(list.map((p) => [p.url, { finalUrl: p.url, status: p.status, redirected: false }])),
     depth: new Map(), blocked: new Set(), robots: { groups: [], sitemaps: [] }, robotsStatus: 200,
-    sitemap: { files: [], urls: [], errors: [] }, external: new Map(), resources: new Map(), trackers: new Set(), targets: new Map(), llmsTxt: false, truncated: false,
+    sitemap: { files: [], urls: [], errors: [], unread: [], hreflangsOf: () => new Map(), lastmod: { dated: 0, days: new Set(), invalid: [] } }, external: new Map(), resources: new Map(), trackers: new Set(), targets: new Map(), llmsTxt: false, truncated: false,
   };
 }

@@ -62,11 +62,11 @@ const rules = (page: Page) => auditPage(page, defaultConfig()).map((f) => f.rule
 
 test('a page that never finishes does not stop the audit', async () => {
   await withRenderer({}, async (load) => {
-    expect(await load('/hanging')).toMatchObject({ titles: ['Hanging'], rawWordCount: 60 });
+    expect(await load('/hanging')).toMatchObject({ titles: ['Hanging'], server: { words: 60 } });
     const endless = await load('/endless');
     expect(endless).toMatchObject({ titles: ['Endless'], renderError: 'the JavaScript of the page never stops' });
     expect(rules(endless)).toContain('render-failed');
-    expect(await load('/download')).toMatchObject({ titles: ['Fine'], rawWordCount: 61 });
+    expect(await load('/download')).toMatchObject({ titles: ['Fine'], server: { words: 61 } });
     expect((await load('/popup')).titles).toEqual(['Popup']);
   });
 });
@@ -100,8 +100,10 @@ test('each page is requested once, as seobear, without the cookies of the others
   expect(server.requests.every((r) => r.headers['user-agent']?.includes('seobear'))).toBe(true);
 });
 
-test('keeps the noindex that JavaScript removes', async () => {
-  expect(await withRenderer({}, (load) => load('/hidden'))).toMatchObject({ noindex: true, nofollow: true });
+test('reports the noindex and keeps the nofollow that JavaScript removes', async () => {
+  const page = await withRenderer({}, (load) => load('/hidden'));
+  expect(page).toMatchObject({ server: { noindex: true }, nofollow: true });
+  expect(rules(page)).toContain('js-noindex');
 });
 
 test('credentials do not follow a redirect to another host', async () => {

@@ -48,6 +48,14 @@ export const generalType = (type: string) => (Object.hasOwn(SUBTYPES, type) ? SU
 /** What an item without type stands for. */
 const TYPE_OF_KEY: Record<string, string> = { offers: 'Offer', aggregateRating: 'AggregateRating', review: 'Review', reviews: 'Review', reviewRating: 'Rating' };
 
+/** Types that had their own display in Google results, and when it ended. */
+const RETIRED: Record<string, string> = {
+  FAQPage: 'May 2026',
+  HowTo: 'September 2023',
+  ClaimReview: 'June 2025',
+  SpecialAnnouncement: 'July 2025',
+};
+
 const DATES = ['datePublished', 'dateModified', 'dateCreated', 'startDate', 'endDate', 'uploadDate', 'datePosted', 'validThrough', 'priceValidUntil'];
 const URLS = ['url', 'logo', 'thumbnailUrl', 'contentUrl', 'embedUrl', 'sameAs'];
 const NUMBERS = ['price', 'lowPrice', 'highPrice', 'ratingCount', 'reviewCount', 'bestRating', 'worstRating', 'position'];
@@ -95,6 +103,21 @@ export function allItems(items: Item[]): Found[] {
   for (const item of items) visit(item, '', '', [], 0);
   return found;
 }
+
+/** Every type described by the page, nested ones included, sorted. */
+export const schemaTypes = (page: Page): string[] =>
+  [...new Set(allItems(page.jsonLd.flatMap((j) => j.items)).flatMap(({ item }) => typesOf(item)))].sort();
+
+/** Tags that must not be lost from one report to the next. */
+export const pageSignals = (page: Page) => ({
+  structuredData: schemaTypes(page),
+  hreflang: [...new Set(page.hreflangs.map((h) => h.lang.toLowerCase()))].sort(),
+  openGraph: Object.keys(page.openGraph).filter((name) => page.openGraph[name]).sort(),
+  ...(page.server ? { rendered: true } : {}),
+});
+
+export const retiredTypes = (page: Page): string[] =>
+  schemaTypes(page).flatMap((type) => (Object.hasOwn(RETIRED, type) ? [`${type} (since ${RETIRED[type]})`] : []));
 
 function requiredBy(type: string, { key, parents }: Found): (string | string[])[] {
   const general = generalType(type);

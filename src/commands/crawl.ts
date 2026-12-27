@@ -5,6 +5,7 @@ import { crawl, type CrawlDependencies, type CrawlOptions, type Site } from '../
 import { internalPageRank } from '../crawl/pagerank';
 import { auditSite, isRefused } from '../crawl/rules';
 import { auditPage, UNREACHABLE } from '../page/rules';
+import { pageSignals } from '../page/schema';
 import { siteDefect } from './doctorHttps';
 
 /** Share of internal URLs without any error, as in other site audit tools. */
@@ -49,6 +50,8 @@ export function siteReport(site: Site, target: string, config: Config): Report {
         healthScore: health,
         origin: site.origin,
         truncated: site.truncated,
+        ...(site.sitemapLanguages ? { sitemapLanguages: true } : {}),
+        ...(site.sitemap.unread.length ? { unreadSitemaps: site.sitemap.unread } : {}),
         pages: pages.map((p) => ({
           url: p.url,
           status: p.status,
@@ -58,6 +61,7 @@ export function siteReport(site: Site, target: string, config: Config): Report {
           h1: p.headings.find((h) => h.level === 1)?.text ?? null,
           canonical: p.canonical ?? null,
           noindex: p.noindex,
+          ...pageSignals(p),
           words: p.wordCount,
           timeMs: p.timeMs,
           bytes: p.bytes,

@@ -46,6 +46,7 @@ const cases: [string, string, Parameters<typeof pageFrom>[1]?][] = [
   ['image-size', '<img src="/x.png" alt="">'],
   ['jsonld-invalid', '<script type="application/ld+json">{</script>'],
   ['jsonld-properties', '<script type="application/ld+json">{"@type":"Product","name":"x"}</script>'],
+  ['jsonld-retired', '<script type="application/ld+json">{"@type":"WebPage","mainEntity":{"@type":"FAQPage"}}</script>'],
   ['jsonld-missing', '<p>x</p>'],
   ['open-graph', '<p>x</p>'],
   ['twitter-card', '<p>x</p>'],
@@ -98,4 +99,26 @@ test('hreflang without address is invalid', () => {
 
 test('structured data types cannot be names of JavaScript', () => {
   expect(rulesFor('<script type="application/ld+json">{"@type":"constructor"}</script>')).not.toContain('jsonld-properties');
+});
+
+test('compares the page with the HTML sent by the server', () => {
+  const rendered = pageFrom(GOOD_PAGE);
+  const server = { words: 252, title: rendered.titles[0], canonical: rendered.canonical, noindex: false, schemaTypes: ['Organization'] };
+  const found = (change: object) =>
+    auditPage({ ...rendered, server: { ...server, ...change } }, defaultConfig()).filter((f) => f.rule.startsWith('js-'));
+  expect(found({})).toEqual([]);
+  // A canonical that only JavaScript sets is accepted by Google.
+  expect(found({ canonical: undefined })).toEqual([]);
+  expect(found({ noindex: true }).map((f) => f.rule)).toEqual(['js-noindex']);
+  expect(found({ canonical: 'https://example.com/old' })[0]).toMatchObject({ rule: 'js-canonical', severity: 'warning' });
+  expect(found({ title: 'Loading', schemaTypes: [] })[0]?.details).toEqual([
+    'title: "Loading" -> "A perfectly reasonable title"', 'structured data: Organization',
+  ]);
+});
+
+test('reads the hreflang annotations of the Link header', () => {
+  const link = '<https://example.com/>; rel="alternate"; hreflang="en", <https://example.com/fr,1>; hreflang=fr; rel=alternate, <https://example.com/x>; rel="preload"';
+  expect(pageFrom('<p>x</p>', { headers: { link } }).hreflangs).toEqual([
+    { lang: 'en', url: 'https://example.com/' }, { lang: 'fr', url: 'https://example.com/fr,1' },
+  ]);
 });

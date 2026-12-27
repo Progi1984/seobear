@@ -3,6 +3,7 @@ import type { PageLoader } from '../crawl/crawler';
 import { matchesPattern } from '../core/config';
 import { DEFAULT_USER_AGENT, HttpError, type HttpClient, type HttpResult } from '../http/client';
 import { parsePage, type Page } from '../page/parse';
+import { schemaTypes } from '../page/schema';
 import { isLocalHost } from '../utils/network';
 import { UsageError } from '../utils/target';
 import { findPlaywright } from './playwright';
@@ -120,9 +121,8 @@ export class Renderer {
           const rendered = parsePage(response, outcome.html);
           return {
             ...rendered,
-            rawWordCount: raw.wordCount,
-            // Google may not run the JavaScript of a page that starts with these directives.
-            noindex: raw.noindex || rendered.noindex,
+            server: { words: raw.wordCount, title: raw.titles[0], canonical: raw.canonical, noindex: raw.noindex, schemaTypes: schemaTypes(raw) },
+            // Like noindex, reported by js-noindex: Google may stop before running JavaScript.
             nofollow: raw.nofollow || rendered.nofollow,
           };
         }

@@ -1,9 +1,10 @@
-import { applyBaseline, isComplete, originStripper, pageRows, readBaseline, type PageRow } from '../core/baseline';
+import { applyBaseline, isComplete, NOT_COMPARED, originStripper, pageRows, readBaseline, sameLanguages, type PageRow } from '../core/baseline';
 import type { Config } from '../core/config';
 import { createReport, isIgnored } from '../core/report';
+import { isComparable, SIGNAL_FIELDS, SIGNAL_RULES } from '../core/signals';
 import type { PageChanges, Report } from '../core/types';
 
-const WATCHED = ['status', 'title', 'description', 'h1', 'canonical', 'noindex'];
+const WATCHED = ['status', 'title', 'description', 'h1', 'canonical', 'noindex', ...SIGNAL_FIELDS];
 
 /** Lists pages that appeared, disappeared or whose main SEO tags changed. */
 export function pageChanges(before: Report, after: Report): PageChanges {
@@ -17,10 +18,11 @@ export function pageChanges(before: Report, after: Report): PageChanges {
     const value = page[field];
     return show(Array.isArray(value) && !Array.isArray(other[field]) ? (value[0] ?? null) : value);
   };
+  const hasSameLanguages = sameLanguages(before, after);
   const changed = [...current].flatMap(([key, page]) => {
     const previous = old.get(key);
     if (!previous) return [];
-    return WATCHED.filter((field) => field in page && field in previous)
+    return WATCHED.filter((field) => field in page && field in previous && isComparable(field, previous, page, hasSameLanguages))
       .map((field) => ({ page: key, field, before: read(previous, page, field), after: read(page, previous, field) }))
       .filter((change) => change.before !== change.after);
   });
@@ -45,7 +47,8 @@ export function diff(beforeFile: string, afterFile: string, config: Config): Rep
   };
   const [before, after] = [read(beforeFile), read(afterFile)];
   const pages = pageChanges(before, after);
-  const compared = applyBaseline(after, before);
+  const compared = applyBaseline(after, before, config);
+  const lost = compared.findings.filter((f) => f.rule === SIGNAL_RULES[0].id).length;
   const { fixed, notChecked } = compared.data as Record<'fixed' | 'notChecked', unknown[]>;
   return createReport(
     {
@@ -53,7 +56,9 @@ export function diff(beforeFile: string, afterFile: string, config: Config): Rep
       target: compared.target,
       findings: compared.findings,
       stats: {
-        'New problems': compared.findings.length,
+        'New problems': compared.findings.length - lost,
+        'Pages that lost tags': lost,
+        ...(compared.stats[NOT_COMPARED] ? { [NOT_COMPARED]: compared.stats[NOT_COMPARED] } : {}),
         'Fixed problems': fixed.length,
         ...(notChecked.length ? { 'Problems not checked this time': notChecked.length } : {}),
         'Pages added': pages.added.length,

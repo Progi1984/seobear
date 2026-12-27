@@ -57,7 +57,7 @@ test('without a crawl there is no priority, and plan has no counts', () => {
 test('a baseline leaves known problems out of the things to do', () => {
   const before = crawl([finding('h1-missing', 'warning', '/a')]);
   const now = crawl([finding('h1-missing', 'warning', '/a'), finding('title-missing', 'error', '/b')]);
-  expect(dashboard(applyBaseline(now, before)).todos.map((t) => t.rule)).toEqual(['title-missing']);
+  expect(dashboard(applyBaseline(now, before, defaultConfig())).todos.map((t) => t.rule)).toEqual(['title-missing']);
 });
 
 test('commands that list pages without a crawl put errors first', () => {
@@ -78,7 +78,7 @@ test('a report puts every part in its things to do, and keeps the clicks to win 
   const reportOf = async (baseline?: Report) => {
     const crawled = { report: crawl([known, finding('title-missing', 'error', '/b')]) };
     const report = await fullReport(crawled, new HttpClient(), { added: [], failures: [], lighthouse, traffic }, { baseline, testRobots: false }, defaultConfig());
-    return { report, todos: dashboard(baseline ? applyBaseline(report, baseline) : report).todos };
+    return { report, todos: dashboard(baseline ? applyBaseline(report, baseline, defaultConfig()) : report).todos };
   };
   const { report, todos } = await reportOf();
   expect(todos.map((t) => t.rule).sort()).toEqual(['h1-missing', 'lighthouse-audit', 'lighthouse-score', 'low-ctr', 'title-missing']);

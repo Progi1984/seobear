@@ -125,7 +125,7 @@ export async function fullReport(
   const inCrawl = new Set(crawl.findings.map(placeOf));
   const inVitals = new Set(vitals?.map(placeOf));
   if (options.baseline) {
-    all = applyBaseline(createReport(base, config), options.baseline).findings;
+    all = applyBaseline(createReport(base, config), options.baseline, config).findings;
     planned = { ...crawl, findings: all.filter((f) => inCrawl.has(placeOf(f))) };
     vitals = vitals && all.filter((f) => inVitals.has(placeOf(f)));
   }

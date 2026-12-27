@@ -17,6 +17,9 @@ const AI_CRAWLERS = [
   'Google-Extended', 'Applebot-Extended', 'Amazonbot', 'CCBot', 'Bytespider', 'meta-externalagent',
 ];
 
+/** Fewer pages may really have been changed on the same day. */
+const MIN_DATED = 20;
+
 const isLive = (page: Page) => page.isHtml && page.status >= 200 && page.status < 300;
 const htmlPages = (site: Site) => [...site.pages.values()].filter(isLive);
 const isCanonical = (page: Page) => !page.canonical || page.canonical === page.url;
@@ -253,9 +256,28 @@ export const SITE_RULES: SiteRule[] = [
     check: ({ sitemap, ...site }) => {
       if (!sitemap.files.length) return undefined;
       const listed = new Set(sitemap.urls);
-      const missing = indexablePages({ sitemap, ...site }).filter((p) => !listed.has(p.url)).map((p) => p.url);
+      // js-noindex already tells that Google may not index a page.
+      const missing = indexablePages({ sitemap, ...site }).filter((p) => !listed.has(p.url) && !p.server?.noindex).map((p) => p.url);
       return missing.length
         ? { url: sitemap.files[0], message: `${missing.length} indexable page(s) missing from the sitemap`, details: missing }
+        : undefined;
+    },
+  },
+  {
+    id: 'sitemap-lastmod', severity: 'warning', category: 'sitemap',
+    description: 'lastmod must be a W3C date (2026-01-31, or with a time and its time zone) that is not in the future',
+    check: ({ sitemap }) =>
+      [...groupBy(sitemap.lastmod.invalid, (i) => i.file)].map(([url, invalid]) => ({
+        url, message: `${invalid.length} invalid lastmod in the sitemap`, details: invalid.map((i) => `${i.value}: ${i.url}`),
+      })),
+  },
+  {
+    id: 'sitemap-lastmod-same', severity: 'info', category: 'sitemap',
+    description: 'lastmod should be the date of the last change of each page: Google ignores it when it is not reliable',
+    check: ({ sitemap }) => {
+      const { dated, days } = sitemap.lastmod;
+      return dated >= MIN_DATED && days.size === 1
+        ? { url: sitemap.files[0], message: `The ${dated} dates of the sitemap are all ${[...days][0]}, probably the day it was generated` }
         : undefined;
     },
   },
@@ -320,7 +342,7 @@ export const SITE_RULES: SiteRule[] = [
   },
   {
     id: 'llms-txt', severity: 'info', category: 'ai',
-    description: 'llms.txt gives AI assistants a summary of the site',
+    description: 'llms.txt is a summary for AI tools, mostly read by coding assistants. Google ignores it',
     check: (site) => (site.llmsTxt ? undefined : { url: `${site.origin}/llms.txt`, message: 'No llms.txt' }),
   },
 ];

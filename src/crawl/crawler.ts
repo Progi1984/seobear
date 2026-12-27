@@ -77,6 +77,8 @@ export interface Site {
   /** Canonical and hreflang URLs that the crawl did not meet. */
   targets: Map<string, Checked>;
   llmsTxt: boolean;
+  /** Some pages only give their languages in the sitemap. */
+  sitemapLanguages?: boolean;
   /** Status of a page that cannot exist; anything but 404/410 hides broken links. */
   notFoundStatus?: number;
   /** Part of the site was left out (page limit, depth, include, exclude): absence of a link or page proves nothing. */
@@ -295,7 +297,16 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
   if (options.maxDepth !== undefined && linking.some((p) => p.links.some((l) => !queued.has(l.url) && inScope(l.url)))) {
     site.truncated = true;
   }
+  const alternates = site.sitemap.hreflangsOf(site.pages.keys());
   for (const page of linking) {
+    const others = alternates.get(page.url);
+    if (others) {
+      // Sites may repeat them in the page and in several sitemaps.
+      const own = page.hreflangs.length;
+      const all = new Map([...page.hreflangs, ...others].map((h) => [`${h.lang.toLowerCase()} ${h.url}`, h]));
+      page.hreflangs = [...all.values()];
+      if (all.size > own) site.sitemapLanguages = true;
+    }
     for (const { url } of page.links) {
       if (!isInternal(url)) continue;
       const target = site.visits.get(url)?.finalUrl ?? url;

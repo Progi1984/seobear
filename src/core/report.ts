@@ -24,18 +24,19 @@ export const isIgnored = (finding: Finding, config: Config): boolean =>
       (entry.url === undefined || matchesPattern(entry.url, finding.url)),
   );
 
+/** The most serious first. */
+export const byImportance = (a: Finding, b: Finding): number =>
+  SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) ||
+  a.rule.localeCompare(b.rule) ||
+  a.url.localeCompare(b.url);
+
 export function createReport(
   input: Pick<Report, 'command' | 'target' | 'findings' | 'stats' | 'data' | 'table' | 'sections' | 'failures'>,
   config: Config,
 ): Report {
   const findings = input.findings
     .filter((f) => !isIgnored(f, config))
-    .sort(
-      (a, b) =>
-        SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) ||
-        a.rule.localeCompare(b.rule) ||
-        a.url.localeCompare(b.url),
-    );
+    .sort(byImportance);
   const count = (severity: string) => findings.filter((f) => f.severity === severity).length;
   return {
     tool: 'seobear',

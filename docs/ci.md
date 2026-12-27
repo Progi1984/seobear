@@ -80,6 +80,7 @@ seobear crawl https://preview.example.com --baseline baseline.json
 - Host names are left out of the comparison, so a preview can be compared with production. A preview may keep the canonicals and the sitemap of production: this is not a new problem.
 - Sizes, times and counts may move without being reported. A new HTTP status, canonical or element is.
 - The JSON report of a run with `--baseline` keeps the known problems: it can be the next baseline.
+- Structured data, `hreflang` and Open Graph tags that a page lost are reported by `signal-lost`, once: the report that says so no longer has them. They are not compared when one of the runs could not see them: without `--render`, or when the sitemap that gives the languages did not answer or belongs to another host.
 - A problem only counts as fixed when its page was read again.
 
 ## Report formats
