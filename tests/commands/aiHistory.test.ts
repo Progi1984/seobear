@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { aiVisibility } from '../../src/api/aiVisibility';
-import { aiTrend, checkHistory, compareRuns, historyFindings, readRuns, recordRuns, runsOf, saveRuns, type AiRun } from '../../src/commands/aiHistory';
+import { aiTrend, checkHistory, compareRuns, historyFindings, readRuns, recordRuns, runsOf, type AiRun } from '../../src/commands/aiHistory';
 import { defaultConfig } from '../../src/core/config';
 import type { Report } from '../../src/core/types';
+import { appendJsonLines } from '../../src/utils/jsonLines';
 
 const config = defaultConfig();
 const day = (n: number) => new Date(Date.UTC(2026, 0, n)).toISOString();
@@ -64,18 +65,18 @@ test('a question without an answer is not a drop, nor another history', () => {
 
 test('only reports the latest runs, whatever the order of the lines', () => {
   const file = tempFile();
-  saveRuns(file, [run(2, 20, { date: day(9) }), run(18, 20, { date: day(2) }), run(18, 20, { assistant: 'b' })]);
+  appendJsonLines(file, [run(2, 20, { date: day(9) }), run(18, 20, { date: day(2) }), run(18, 20, { assistant: 'b' })]);
   expect(aiTrend(file, config).findings.map((f) => f.url)).toEqual(['a']);
-  saveRuns(file, [run(18, 20, { date: day(20), assistant: 'b' })]);
+  appendJsonLines(file, [run(18, 20, { date: day(20), assistant: 'b' })]);
   expect(aiTrend(file, config).findings).toEqual([]);
 });
 
 test('keeps runs in a file, without the questions', () => {
   const file = tempFile();
   checkHistory(file);
-  saveRuns(file, runsOf(report([['a', 'x', true], ['a', 'secret', true], ['a', 'x', true]]), new Date('2026-01-01T08:00:00Z')));
+  appendJsonLines(file, runsOf(report([['a', 'x', true], ['a', 'secret', true], ['a', 'x', true]]), new Date('2026-01-01T08:00:00Z')));
   writeFileSync(file, readFileSync(file, 'utf8').trimEnd());
-  saveRuns(file, runsOf(report([['a', 'x', true]]), new Date('2026-01-01T09:00:00Z')));
+  appendJsonLines(file, runsOf(report([['a', 'x', true]]), new Date('2026-01-01T09:00:00Z')));
   expect(readRuns(file).map((r) => [r.answers, Object.keys(r.questions).length])).toEqual([[3, 2], [1, 1]]);
   expect(aiTrend(file, config).stats).toEqual({ Runs: 2, 'First run': '2026-01-01 08:00', 'Last run': '2026-01-01 09:00' });
   expect(readFileSync(file, 'utf8')).not.toContain('secret');
@@ -84,7 +85,7 @@ test('keeps runs in a file, without the questions', () => {
 test('shows the trend of citations too', () => {
   const file = tempFile();
   const cited = (n: number) => ({ answers: 20, mentioned: 10, cited: n });
-  saveRuns(file, [run(10, 20, { ...cited(18), questions: { q: cited(18) } }), run(10, 20, { date: day(2), ...cited(1), questions: { q: cited(1) } })]);
+  appendJsonLines(file, [run(10, 20, { ...cited(18), questions: { q: cited(18) } }), run(10, 20, { date: day(2), ...cited(1), questions: { q: cited(1) } })]);
   expect(aiTrend(file, config).table!.rows[1].slice(5)).toEqual(['50%', 'stable', '5%', 'down']);
 });
 
@@ -115,4 +116,16 @@ test('--runs asks each question several times and reports it once', async () => 
     ['ai-competitors-only', 'a: q1', 'Acme is absent from 3 of 3 answers, unlike 1 competitor(s)'],
     ['ai-not-cited', 'a: q2', 'Acme is mentioned but acme.com is not cited'],
   ]);
+});
+
+test('answers are shown even when the history cannot keep them', () => {
+  const asked = report([['a', 'x', true]]);
+  const file = tempFile();
+  writeFileSync(file, '\uFEFF' + JSON.stringify(run(3)));
+  expect(recordRuns(asked, file, config).failures).toEqual(['x']);
+  expect(readRuns(file)).toHaveLength(2);
+  writeFileSync(file, 'damaged');
+  expect(recordRuns(asked, file, config)).toMatchObject({ data: asked.data, failures: ['x', expect.stringContaining('line 1 is not a run')] });
+  expect(readFileSync(file, 'utf8')).toBe('damaged');
+  expect(recordRuns(asked, '/nowhere/ai.jsonl', config).failures).toEqual(['x', expect.stringContaining('ENOENT')]);
 });

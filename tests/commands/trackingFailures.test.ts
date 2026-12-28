@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { aiVisibility, createAssistant } from '../../src/api/aiVisibility';
@@ -56,6 +56,37 @@ test('a site further than the results that were read is not lost', async () => {
   await track({ k: 45 }, { history, depth: 50 });
   expect((await track({}, { history, depth: 10 })).findings).toEqual([]);
   expect((await track({}, { history, depth: 50 })).findings.map((f) => f.rule)).toEqual(['rank-lost']);
+});
+
+test('the history stays readable when its last line break was removed', async () => {
+  const history = newFile();
+  await track({ k: 5 }, { history });
+  writeFileSync(history, readFileSync(history, 'utf8').trimEnd());
+  await track({ k: 5 }, { history });
+  expect((await track({ k: 9 }, { history })).findings.map((f) => f.rule)).toEqual(['rank-drop']);
+  expect(readFileSync(history, 'utf8').split('\n')).toHaveLength(4);
+});
+
+test('the history is read by date, with or without a byte order mark', async () => {
+  const history = newFile();
+  const line = (days: number, position: number) => `${JSON.stringify({ date: daysAgo(days), series: 's', keyword: 'k', position, url: null })}\n`;
+  // A Git merge may put older lines last.
+  writeFileSync(history, `\uFEFF${line(1, 20)}${line(40, 2)}`);
+  const report = await track({ k: 20 }, { history });
+  expect(report.findings).toEqual([]);
+  expect(report.table!.rows[0].slice(1, 4)).toEqual([20, '0', 2]);
+});
+
+test('results are shown even when the history cannot keep them', async () => {
+  const history = newFile();
+  const source = async () => {
+    rmSync(history);
+    mkdirSync(history);
+    return { found: new Map([['k', { position: 5, url: null }]]), failures: ['x: refused'] };
+  };
+  const report = await trackRanks(source, ['k'], { site: 'a.com', series: 's', drop: 3, history }, config);
+  expect(report.table!.rows[0].slice(0, 2)).toEqual(['k', 5]);
+  expect(report.failures).toEqual(['x: refused', expect.stringContaining('These results are not in the history')]);
 });
 
 test('the history is checked before the requests', async () => {

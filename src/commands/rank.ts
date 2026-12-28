@@ -1,10 +1,11 @@
-import { appendFileSync, closeSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, openSync } from 'node:fs';
 import type { DataForSeo, Market } from '../api/dataForSeo';
 import { forEachTolerant } from '../api/request';
 import { periods, siteProperty, type SearchConsole } from '../api/searchConsole';
 import type { Config } from '../core/config';
 import { createReport, toFindings } from '../core/report';
 import type { Finding, Report, RuleMeta } from '../core/types';
+import { readLines, saveResults } from '../utils/jsonLines';
 import { normalizeKeyword, uniqueKeywords } from '../utils/keywords';
 import { parseTarget, UsageError } from '../utils/target';
 
@@ -65,17 +66,18 @@ function isHistoryLine(value: unknown): value is HistoryLine {
     && (line.position === null || typeof line.position === 'number');
 }
 
+/** Oldest first, whatever the order of the lines: Git merges may change it. */
 function readHistory(file: string, series: string): Map<string, HistoryLine[]> {
   const history = new Map<string, HistoryLine[]>();
-  let content: string;
+  let content: string[];
   try {
     // Before the requests, that may be billed: their results must have a place.
     closeSync(openSync(file, 'a'));
-    content = readFileSync(file, 'utf8');
+    content = readLines(file);
   } catch (error) {
     throw new UsageError(`Cannot use the history ${file}: ${(error as Error).message}`);
   }
-  for (const [i, text] of content.split('\n').entries()) {
+  for (const [i, text] of content.entries()) {
     if (!text.trim()) continue;
     let line: unknown;
     try {
@@ -88,6 +90,8 @@ function readHistory(file: string, series: string): Map<string, HistoryLine[]> {
     const keyword = normalizeKeyword(line.keyword);
     history.set(keyword, [...(history.get(keyword) ?? []), line]);
   }
+  // Lines of the same day stay in the order of the file.
+  for (const lines of history.values()) lines.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   return history;
 }
 
@@ -145,11 +149,11 @@ export async function trackRanks(source: RankSource, inputs: string[], options: 
     // Kept as it was, for the next run that reads enough results.
     if (!isTooFar) lines.push({ date: dayOf(now), series: options.series, keyword, position, url });
   }
-  if (options.history) appendFileSync(options.history, lines.map((l) => `${JSON.stringify(l)}\n`).join(''));
+  const notSaved = options.history ? saveResults(options.history, lines) : [];
 
   const top = (n: number) => [...current.values()].filter((c) => c.position !== null && c.position <= n).length;
   return createReport({
-    command: 'rank', target: options.site, findings, failures,
+    command: 'rank', target: options.site, findings, failures: [...(failures ?? []), ...notSaved],
     stats: { Keywords: keywords.length, 'Top 3': top(3), 'Top 10': top(10), 'Not found': notFound, ...extra() },
     table: { columns: ['keyword', 'position', 'change', 'best', 'url'], rows },
   }, config);

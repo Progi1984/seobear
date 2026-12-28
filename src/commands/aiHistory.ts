@@ -1,8 +1,9 @@
-import { appendFileSync, closeSync, existsSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, openSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { Config } from '../core/config';
 import { createReport, toFindings } from '../core/report';
 import type { Finding, Report, RuleMeta } from '../core/types';
+import { readLines, saveResults } from '../utils/jsonLines';
 import { UsageError } from '../utils/target';
 import { groupBy, isNonEmpty } from '../utils/group';
 
@@ -58,17 +59,15 @@ const isRun = (value: unknown): value is AiRun => {
     typeof run.questions === 'object' && run.questions !== null && Object.values(run.questions).every(isCount);
 };
 
-const contentOf = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
-
 /** Oldest first, whatever the order of the lines: Git merges may change it. */
 export function readRuns(file: string): AiRun[] {
-  let content: string;
+  let content: string[];
   try {
-    content = contentOf(file);
+    content = readLines(file);
   } catch (error) {
     throw new UsageError(`Cannot read ${file}: ${(error as Error).message}`);
   }
-  return content.split('\n').flatMap((text, i) => {
+  return content.flatMap((text, i) => {
     if (!text.trim()) return [];
     try {
       const run: unknown = JSON.parse(text);
@@ -103,12 +102,6 @@ export function runsOf(report: Report, now = new Date()): AiRun[] {
       questions: Object.fromEntries(ids.map((id) => [id, countOf(own.filter((a) => questionId(a.prompt) === id))])),
     };
   });
-}
-
-export function saveRuns(file: string, runs: AiRun[]): void {
-  const content = contentOf(file);
-  // An editor may have removed the last line break.
-  appendFileSync(file, (content && !content.endsWith('\n') ? '\n' : '') + runs.map((r) => `${JSON.stringify(r)}\n`).join(''));
 }
 
 export type Verdict = 'up' | 'down' | 'stable' | 'too few answers' | 'new questions' | 'first run';
@@ -199,9 +192,16 @@ export const historyFindings = (runs: AiRun[], config: Config): Finding[] => dro
 /** Adds a report of ai:visibility to the history, and the drops since the previous runs to the report. */
 export function recordRuns(report: Report, file: string, config: Config, now = new Date()): Report {
   const latest = runsOf(report, now);
-  const past = readRuns(file).filter((r) => latest.some((l) => subjectOf(l) === subjectOf(r) && l.assistant === r.assistant));
-  saveRuns(file, latest);
-  return createReport({ ...report, findings: [...report.findings, ...historyFindings([...past, ...latest], config)] }, config);
+  let past: AiRun[] = [];
+  let notSaved: string[];
+  try {
+    past = readRuns(file).filter((r) => latest.some((l) => subjectOf(l) === subjectOf(r) && l.assistant === r.assistant));
+    notSaved = saveResults(file, latest);
+  } catch (error) {
+    // Damaged since checkHistory: the answers were paid for, and must still be shown.
+    notSaved = [`These results are not in the history: ${(error as Error).message}`];
+  }
+  return createReport({ ...report, failures: [...(report.failures ?? []), ...notSaved], findings: [...report.findings, ...historyFindings([...past, ...latest], config)] }, config);
 }
 
 export function aiTrend(file: string, config: Config): Report {
