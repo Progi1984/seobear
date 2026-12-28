@@ -20,6 +20,7 @@ node dist/index.js --help
 | `audit <urls...>` | Audits pages: indexing, content, links, images, structured data, hreflang, performance, security |
 | `crawl <url>` | Crawls a site and audits every page, plus broken links, redirects, orphans, duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
 | `plan <url>` | What to fix first: problems of the crawl, weighted by traffic (`--gsc`) and effort |
+| `links <url>` | Internal links to add, with their text: pages that mention the topic of another one without linking to it |
 | `lighthouse <urls...>` | Runs Lighthouse, lists every script with its weight and CPU time, and fails below `--min-performance`, `--min-seo`... or above `--max-js` |
 | `diff <before.json> <after.json>` | Compares two JSON reports: new and fixed problems, pages added or removed, changed titles, canonicals... |
 | `rules` | Lists every rule (`--json` for tools) |
@@ -50,6 +51,14 @@ seobear plan https://example.com --crawl crawl.json --gsc example.com --crux
 - `--crux` reads the Core Web Vitals of the host that was crawled.
 - The exit code follows `--fail-on`, as for `crawl`: add `--fail-on never` to only read the plan.
 - Possible clicks are rough estimates, to compare actions rather than to forecast.
+
+### Internal links
+
+`links` looks for the subject of each page, from its h1, title and address, in the text of the others. Link texts are those of the page, and only pages in the same language are linked together.
+
+- Menus, existing links, headings and code are left out. A phrase that several pages could claim is never suggested.
+- Links from strong pages to weak ones come first. `--format json` lists every suggestion.
+- These are ideas to read again: a phrase may have another meaning in its sentence.
 
 ### JavaScript sites
 

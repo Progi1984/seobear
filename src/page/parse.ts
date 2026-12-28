@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import type { Hop, HttpResult } from '../http/client';
-import { attr, descendants, iconLabel, parseHtml, textOf, type Element } from './dom';
+import { attr, BOILERPLATE, descendants, iconLabel, parseHtml, textOf, type Element } from './dom';
 
 export interface Link {
   url: string;
   text: string;
   rel: string[];
+  /** In the text of the page, rather than in a menu or a footer. */
+  inContent: boolean;
 }
 export interface Image {
   src: string;
@@ -54,12 +56,18 @@ export interface Page {
   twitter: Record<string, string>;
   text: string;
   wordCount: number;
+  /** Text without menus, headers, footers and forms. */
+  mainText: string;
+  /** Same, also without the text of links and headings: where a link could be added. A "|" separates its blocks. */
+  linkableText: string;
   contentHash: string;
   /** Words before JavaScript ran, when the page was rendered in a browser. */
   rawWordCount?: number;
   /** Why the browser could not render the page: this is then the HTML sent by the server. */
   renderError?: string;
 }
+
+const NOT_LINKABLE = ['a', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'code'];
 
 const clean = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 
@@ -181,6 +189,14 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     return found;
   };
 
+  // <main> when there is one: many sites do not mark their menus.
+  const main = byTag('main')[0] ?? elements.find((el) => attr(el, 'role') === 'main') ?? body;
+  // Some sites, often in ASP.NET, put the whole page in a form.
+  const size = (el: Element) => clean(textOf(el)).length;
+  const isInForm = main !== undefined && descendants(main).some((el) => el.tagName === 'form' && size(el) > size(main) / 2);
+  const skip = isInForm ? new Set([...BOILERPLATE].filter((tag) => tag !== 'form')) : BOILERPLATE;
+  const mainElements = new Set(main ? descendants(main, skip) : []);
+
   const links: Link[] = byTag('a').flatMap((el) => {
     const url = attr(el, 'href') === undefined ? undefined : absoluteUrl(attr(el, 'href')!, base);
     if (!url) return [];
@@ -188,6 +204,7 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
       url,
       text: clean(textOf(el)) || clean(attr(el, 'aria-label')) || clean(attr(el, 'title')) || imageAlt(el) || clean(iconLabel(el)) || labelledBy(el),
       rel: (attr(el, 'rel') ?? '').toLowerCase().split(/\s+/).filter(Boolean),
+      inContent: mainElements.has(el),
     };
   });
 
@@ -259,6 +276,8 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     twitter: { ...social('property', 'twitter:'), ...social('name', 'twitter:') },
     text,
     wordCount: countWords(text),
+    mainText: main ? clean(textOf(main, { skip })) : '',
+    linkableText: main ? clean(textOf(main, { skip: new Set([...skip, ...NOT_LINKABLE]), breaks: true })) : '',
     contentHash: createHash('sha1').update(text.toLowerCase()).digest('hex'),
   };
 }

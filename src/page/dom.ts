@@ -20,12 +20,25 @@ const childrenOf = (node: Node): Node[] => ('childNodes' in node ? node.childNod
 export const attr = (el: Element | undefined, name: string): string | undefined =>
   el?.attrs.find((a) => a.name === name)?.value;
 
-/** HTML elements below a node, in document order. SVG and MathML ones are left out. */
-export function descendants(root: Node): Element[] {
+/** Parts repeated on every page, or that are not text to read. */
+export const BOILERPLATE: ReadonlySet<string> = new Set(['nav', 'header', 'footer', 'aside', 'form', 'button', 'select', 'dialog']);
+
+/** The same parts, when they are only marked for screen readers. */
+const ROLES: Record<string, string> = {
+  navigation: 'nav', menu: 'nav', menubar: 'nav', search: 'nav', banner: 'header', contentinfo: 'footer', complementary: 'aside', dialog: 'dialog',
+};
+const isSkipped = (el: Element, skip: ReadonlySet<string>) => {
+  const role = attr(el, 'role')?.trim().toLowerCase() ?? '';
+  return skip.has(el.tagName) || (Object.hasOwn(ROLES, role) && skip.has(ROLES[role]));
+};
+
+/** HTML elements below a node, in document order. SVG, MathML and `skip` tags are left out. */
+export function descendants(root: Node, skip?: ReadonlySet<string>): Element[] {
   const found: Element[] = [];
   const stack = [...childrenOf(root)].reverse();
   while (stack.length) {
     const node = stack.pop()!;
+    if (skip && isElement(node) && isSkipped(node, skip)) continue;
     if (isElement(node) && node.namespaceURI === HTML_NAMESPACE) found.push(node);
     const children = childrenOf(node);
     for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
@@ -33,8 +46,15 @@ export function descendants(root: Node): Element[] {
   return found;
 }
 
+interface TextOptions {
+  raw?: boolean;
+  skip?: ReadonlySet<string>;
+  /** Marks the limits of blocks with a "|". */
+  breaks?: boolean;
+}
+
 /** Visible text; `raw` keeps the content of scripts and titles. */
-export function textOf(root: Node, { raw = false } = {}): string {
+export function textOf(root: Node, { raw = false, skip, breaks = false }: TextOptions = {}): string {
   const parts: string[] = [];
   const stack: (Node | string)[] = [...childrenOf(root)].reverse();
   while (stack.length) {
@@ -45,8 +65,13 @@ export function textOf(root: Node, { raw = false } = {}): string {
       parts.push((node as DefaultTreeAdapterTypes.TextNode).value);
     } else if (isElement(node)) {
       if (!raw && HIDDEN.has(node.tagName)) continue;
+      if (skip && isSkipped(node, skip)) {
+        // Not a plain space: words around a removed link are not a phrase.
+        parts.push(' | ');
+        continue;
+      }
       // Blocks are separated so that "<p>a</p><p>b</p>" counts as two words.
-      const separator = INLINE.has(node.tagName) ? '' : ' ';
+      const separator = INLINE.has(node.tagName) ? '' : breaks ? ' | ' : ' ';
       parts.push(separator);
       stack.push(separator);
       for (let i = node.childNodes.length - 1; i >= 0; i--) stack.push(node.childNodes[i]);

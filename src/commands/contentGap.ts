@@ -4,7 +4,7 @@ import type { Report } from '../core/types';
 import type { Site } from '../crawl/crawler';
 import type { Page } from '../page/parse';
 
-const STOP_WORDS = new Set(
+export const STOP_WORDS = new Set(
   `a an and are as at be but by can do for from has have how i if in is it its more my new no not of on or our out so than that the
   their there they this to up us was we what when which who why will with you your all about get one other over any use using
   au aux avec ce ces cet cette comme comment dans de des du elle en est et eux il ils je la le les leur leurs lui ma mais mes moi mon
@@ -16,7 +16,7 @@ const STOP_WORDS = new Set(
 const words = (text: string) => text.normalize('NFC').toLowerCase().replace(/[’']/g, ' ').match(/[\p{L}\p{N}\p{M}]+/gu) ?? [];
 
 /** Same for "audit" and "audits", "référencement" and "referencement". */
-const topicKey = (phrase: string) =>
+export const topicKey = (phrase: string) =>
   phrase.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ').map((word) => (/[^s]s$|[^x]x$/.test(word) && word.length > 3 ? word.slice(0, -1) : word)).join(' ');
 
 /** Phrases of one to three words that do not start or end with a stop word. */
