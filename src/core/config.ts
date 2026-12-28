@@ -1,0 +1,119 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { UsageError } from '../utils/target';
+import { SEVERITIES, type FailOn, type Severity } from './types';
+
+export const DEFAULT_THRESHOLDS = {
+  titleMin: 15,
+  titleMax: 65,
+  descriptionMin: 50,
+  descriptionMax: 160,
+  minWords: 200,
+  slowResponseMs: 1500,
+  maxHtmlKb: 500,
+  maxUrlLength: 115,
+  maxRedirects: 1,
+};
+export type Thresholds = typeof DEFAULT_THRESHOLDS;
+
+export interface Config {
+  failOn: FailOn;
+  rules: Record<string, Severity | 'off'>;
+  thresholds: Thresholds;
+  /** Findings to drop. `url` accepts `*` wildcards. */
+  ignore: { rule?: string; url?: string }[];
+  headers: Record<string, string>;
+}
+
+const CONFIG_FILE = 'seobear.config.json';
+const KEYS = ['$schema', 'failOn', 'rules', 'thresholds', 'ignore', 'headers'];
+
+export const defaultConfig = (): Config => ({
+  failOn: 'error',
+  rules: {},
+  thresholds: { ...DEFAULT_THRESHOLDS },
+  ignore: [],
+  headers: {},
+});
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+export function isFailOn(value: unknown): value is FailOn {
+  return value === 'never' || SEVERITIES.includes(value as Severity);
+}
+
+/** Loads `seobear.config.json`, or the given file. `knownRules` catches typos in rule names. */
+export function loadConfig(file: string | undefined, knownRules: ReadonlySet<string>, cwd = process.cwd()): Config {
+  const path = resolve(cwd, file ?? CONFIG_FILE);
+  if (!existsSync(path)) {
+    if (file) throw new UsageError(`Config file not found: ${file}`);
+    return defaultConfig();
+  }
+  const fail = (message: string): never => {
+    throw new UsageError(`${file ?? CONFIG_FILE}: ${message}`);
+  };
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    return fail(`invalid JSON (${(error as Error).message})`);
+  }
+  if (!isObject(raw)) return fail('expected an object');
+  const unknownKey = Object.keys(raw).find((k) => !KEYS.includes(k));
+  if (unknownKey) return fail(`unknown option "${unknownKey}"`);
+
+  const config = defaultConfig();
+  if (raw.failOn !== undefined) {
+    if (!isFailOn(raw.failOn)) return fail(`failOn must be one of ${SEVERITIES.join(', ')}, never`);
+    config.failOn = raw.failOn;
+  }
+  if (raw.rules !== undefined) {
+    if (!isObject(raw.rules)) return fail('rules must be an object');
+    for (const [id, level] of Object.entries(raw.rules)) {
+      if (!knownRules.has(id)) return fail(`unknown rule "${id}" (see "seobear rules")`);
+      if (level !== 'off' && !SEVERITIES.includes(level as Severity)) {
+        return fail(`rule "${id}" must be off, error, warning or info`);
+      }
+      config.rules[id] = level as Severity | 'off';
+    }
+  }
+  if (raw.thresholds !== undefined) {
+    if (!isObject(raw.thresholds)) return fail('thresholds must be an object');
+    for (const [key, value] of Object.entries(raw.thresholds)) {
+      if (!Object.hasOwn(DEFAULT_THRESHOLDS, key)) return fail(`unknown threshold "${key}"`);
+      if (typeof value !== 'number' || value < 0) return fail(`threshold "${key}" must be a positive number`);
+      config.thresholds[key as keyof Thresholds] = value;
+    }
+  }
+  if (raw.ignore !== undefined) {
+    if (!Array.isArray(raw.ignore)) return fail('ignore must be an array');
+    for (const entry of raw.ignore) {
+      // Strict: an entry read partly would hide more than what was asked.
+      const fields = isObject(entry) ? Object.entries(entry) : [];
+      if (!fields.length || fields.some(([key, value]) => !['rule', 'url'].includes(key) || typeof value !== 'string')) {
+        return fail(`each ignore entry needs a "rule" and/or a "url", and nothing else: ${JSON.stringify(entry)}`);
+      }
+      if (entry.rule !== undefined && !knownRules.has(entry.rule)) return fail(`ignore: unknown rule "${entry.rule}" (see "seobear rules")`);
+      config.ignore.push(entry as { rule?: string; url?: string });
+    }
+  }
+  if (raw.headers !== undefined) {
+    if (!isObject(raw.headers)) return fail('headers must be an object');
+    for (const [name, value] of Object.entries(raw.headers)) {
+      if (typeof value !== 'string') return fail(`header "${name}" must be a string`);
+      // Secrets stay out of the file: "Bearer ${PREVIEW_TOKEN}".
+      config.headers[name] = value.replace(/\$\{(\w+)\}/g, (_, variable: string) => {
+        const resolved = process.env[variable];
+        if (resolved === undefined) return fail(`environment variable ${variable} is not set`);
+        return resolved;
+      });
+    }
+  }
+  return config;
+}
+
+export function matchesPattern(pattern: string, value: string): boolean {
+  const source = pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+  return new RegExp(`^${source}$`).test(value);
+}

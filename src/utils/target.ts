@@ -33,5 +33,17 @@ export function parseHttpTarget(input: string): URL {
   return target;
 }
 
+/**
+ * Where credentials given for a target may be sent: its own host, and never in
+ * clear unless the target itself was typed with http://.
+ */
+export function credentialScope(target: URL, { withWww = false } = {}): (url: URL) => boolean {
+  const hosts = new Set([target.host]);
+  if (withWww) {
+    for (const host of [target.host, target.hostname]) hosts.add(bareHost(host)).add(`www.${bareHost(host)}`);
+  }
+  return (url) => hosts.has(url.host) && (url.protocol === 'https:' || target.protocol === 'http:');
+}
+
 /** Host without its leading `www.`. */
 export const bareHost = (host: string) => host.replace(/^www\./, '');

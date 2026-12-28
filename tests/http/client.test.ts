@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { HttpClient } from '../../src/http/client';
 import { CookieJar } from '../../src/http/cookies';
+import { credentialScope } from '../../src/utils/target';
 import { fakeFetch, startServer, type TestServer } from '../helpers/server';
 
 let server: TestServer;
@@ -21,6 +22,8 @@ test.beforeAll(async () => {
       case '/cookie':
         if (req.headers.cookie?.includes('seen=1')) return res.end(req.headers.cookie);
         return res.writeHead(302, { location: '/cookie', 'set-cookie': 'seen=1; Path=/' }).end();
+      case '/robots':
+        return res.setHeader('X-Robots-Tag', ['otherbot: nofollow', 'noindex']).end();
       case '/out':
         return redirect(other.url);
       case '/hang':
@@ -73,7 +76,7 @@ test('cuts oversized bodies', async () => {
 });
 
 test('never sends custom headers to another host', async () => {
-  const client = new HttpClient({ headers: { authorization: 'Basic secret' }, headersHost: server.host });
+  const client = new HttpClient({ headers: { authorization: 'Basic secret' }, headersFor: credentialScope(new URL(server.url)) });
   await client.request(`${server.url}/out`);
   expect(server.requests.at(-1)?.headers.authorization).toBe('Basic secret');
   expect(other.requests.at(-1)?.headers.authorization).toBeUndefined();
@@ -88,7 +91,7 @@ test('keeps the headers of a request on their origin', async () => {
 });
 
 test('sends back cookies set before a redirect to the same page', async () => {
-  const client = new HttpClient({ headers: { cookie: 'mine=2' }, headersHost: server.host });
+  const client = new HttpClient({ headers: { cookie: 'mine=2' }, headersFor: credentialScope(new URL(server.url)) });
   const result = await client.request(`${server.url}/cookie`);
   expect(result.body.toString()).toBe('mine=2; seen=1');
   expect(result.redirects).toHaveLength(1);
@@ -123,4 +126,25 @@ test('reports a slow connection as a timeout', async () => {
   const fetchImpl = fakeFetch({ 'https://a.com/': { error: 'UND_ERR_CONNECT_TIMEOUT' } });
   const client = new HttpClient({ retries: 0, timeoutMs: 20_000, fetchImpl });
   await expect(client.request('https://a.com/')).rejects.toMatchObject({ kind: 'timeout', message: 'No response within 20000 ms' });
+});
+
+test('keeps several robots headers apart', async () => {
+  expect((await new HttpClient().request(`${server.url}/robots`)).headers['x-robots-tag']).toBe('otherbot: nofollow\nnoindex');
+});
+
+test('never sends credentials in clear, unless the target is typed with http://', async () => {
+  const sentTo = async (target: string, options = {}) => {
+    const found: string[] = [];
+    const fetchImpl = (async (url: string, init: { headers: Record<string, string> }) => {
+      if (init.headers.authorization) found.push(url);
+      return new Response('');
+    }) as unknown as typeof fetch;
+    const client = new HttpClient({ fetchImpl, headers: { authorization: 'x' }, headersFor: credentialScope(new URL(target), options) });
+    for (const url of ['http://a.com/', 'https://a.com/', 'https://www.a.com/', 'https://b.com/', 'https://a.com:8443/']) await client.request(url);
+    return found;
+  };
+  expect(await sentTo('https://a.com')).toEqual(['https://a.com/']);
+  expect(await sentTo('http://a.com')).toEqual(['http://a.com/', 'https://a.com/']);
+  expect(await sentTo('https://www.a.com', { withWww: true })).toEqual(['https://a.com/', 'https://www.a.com/']);
+  expect(await sentTo('https://a.com:8443', { withWww: true })).toEqual(['https://a.com/', 'https://www.a.com/', 'https://a.com:8443/']);
 });

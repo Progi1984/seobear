@@ -1,0 +1,37 @@
+export const SEVERITIES = ['error', 'warning', 'info'] as const;
+export type Severity = (typeof SEVERITIES)[number];
+export type FailOn = Severity | 'never';
+
+export interface RuleMeta {
+  id: string;
+  severity: Severity;
+  category: string;
+  description: string;
+}
+
+export interface Finding {
+  rule: string;
+  severity: Severity;
+  category: string;
+  url: string;
+  message: string;
+  /** Offending elements: URLs, texts, values. */
+  details?: string[];
+}
+
+export interface Report {
+  tool: 'seobear';
+  version: string;
+  command: string;
+  target: string;
+  generatedAt: string;
+  summary: Record<Severity, number>;
+  stats: Record<string, string | number>;
+  findings: Finding[];
+  /** Extra machine readable output of the command. */
+  data?: Record<string, unknown>;
+}
+
+/** What a rule returns: nothing when the page passes. */
+export type Issue = { message: string; url?: string; details?: string[] };
+export type RuleOutput = Issue | Issue[] | string | undefined;

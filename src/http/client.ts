@@ -1,7 +1,7 @@
 /** Minimal HTTP client that keeps track of every redirect hop. */
 
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Agent, EnvHttpProxyAgent, fetch as undiciFetch } from 'undici';
+import { Agent, DecoratorHandler, EnvHttpProxyAgent, fetch as undiciFetch, type Dispatcher } from 'undici';
 import { CookieJar } from './cookies';
 
 export interface Hop {
@@ -42,9 +42,9 @@ export interface HttpClientOptions {
   retries?: number;
   retryDelayMs?: number;
   userAgent?: string;
-  /** Extra headers, only ever sent to `headersHost`. */
+  /** Extra headers, only sent to the URLs accepted by `headersFor`. */
   headers?: Record<string, string>;
-  headersHost?: string;
+  headersFor?: (url: URL) => boolean;
   maxRedirects?: number;
   maxBytes?: number;
   fetchImpl?: typeof fetch;
@@ -67,16 +67,47 @@ const MAX_RETRY_WAIT_MS = 30_000;
 /** Request headers that hold no secret: the others stay on the origin they were meant for. */
 const PORTABLE_HEADERS = new Set(['user-agent', 'accept', 'accept-language']);
 
+// The types of undici leave out the methods of this class.
+type ResponseStart = Parameters<NonNullable<Dispatcher.DispatchHandler['onResponseStart']>>;
+const Decorator = DecoratorHandler as new (handler: Dispatcher.DispatchHandler) => { onResponseStart(...args: ResponseStart): void };
+
+/** Collects the X-Robots-Tag headers of a response one by one: `fetch` joins them. */
+class RobotsReader extends Decorator {
+  constructor(handler: Dispatcher.DispatchHandler, private readonly robots: string[]) {
+    super(handler);
+  }
+
+  onResponseStart(...args: ResponseStart) {
+    this.robots.push(...[args[2]['x-robots-tag'] ?? []].flat());
+    super.onResponseStart(...args);
+  }
+}
+
 /** The `fetch` of Node gives up on connections after 10 seconds, whatever the timeout asked. */
 function createFetch(timeoutMs: number): typeof fetch {
   const options = { connect: { timeout: timeoutMs }, headersTimeout: 0, bodyTimeout: 0 };
   // Same switch as the `fetch` of Node.
   const dispatcher = process.env.NODE_USE_ENV_PROXY === '1' ? new EnvHttpProxyAgent(options) : new Agent(options);
-  return ((url: string, init: object) => undiciFetch(url, { ...init, dispatcher })) as unknown as typeof fetch;
+  return (async (url: string, init: object) => {
+    const robots: string[] = [];
+    const reader = dispatcher.compose((dispatch) => (request, handler) => dispatch(request, new RobotsReader(handler, robots)));
+    const response = await undiciFetch(url, { ...init, dispatcher: reader });
+    return Object.assign(response, { robots });
+  }) as unknown as typeof fetch;
+}
+
+/**
+ * Several X-Robots-Tag headers are kept on separate lines: joined with commas,
+ * a directive for every robot would be read as part of the previous one.
+ */
+function readHeaders(response: Response & { robots?: string[] }): Record<string, string> {
+  const headers = Object.fromEntries(response.headers.entries());
+  if (response.robots && response.robots.length > 1) headers['x-robots-tag'] = response.robots.join('\n');
+  return headers;
 }
 
 export class HttpClient {
-  private readonly options: Required<Omit<HttpClientOptions, 'headersHost'>> & { headersHost?: string };
+  private readonly options: Required<HttpClientOptions>;
 
   constructor(options: HttpClientOptions = {}) {
     this.options = {
@@ -85,7 +116,7 @@ export class HttpClient {
       retryDelayMs: options.retryDelayMs ?? 500,
       userAgent: options.userAgent ?? DEFAULT_USER_AGENT,
       headers: options.headers ?? {},
-      headersHost: options.headersHost,
+      headersFor: options.headersFor ?? (() => false),
       maxRedirects: options.maxRedirects ?? 10,
       maxBytes: options.maxBytes ?? 10 * 1024 * 1024,
       fetchImpl: options.fetchImpl ?? createFetch(options.timeoutMs ?? 15_000),
@@ -135,7 +166,7 @@ export class HttpClient {
         requestedUrl,
         url,
         status: response.status,
-        headers: Object.fromEntries(response.headers.entries()),
+        headers: readHeaders(response),
         body,
         truncated,
         redirects,
@@ -163,9 +194,9 @@ export class HttpClient {
   }
 
   private async sendOnce(url: string, request: RequestOptions, cookies: string) {
-    const { fetchImpl, timeoutMs, userAgent, headers, headersHost, maxBytes } = this.options;
+    const { fetchImpl, timeoutMs, userAgent, headers, headersFor, maxBytes } = this.options;
     // Credentials must not leak to third parties through links or redirects.
-    const custom = headersHost && new URL(url).host === headersHost ? headers : {};
+    const custom = headersFor(new URL(url)) ? headers : {};
     const sent: Record<string, string> = { 'user-agent': userAgent, accept: '*/*', ...custom, ...request.headers };
     if (cookies) sent.cookie = sent.cookie ? `${sent.cookie}; ${cookies}` : cookies;
     const timeout = AbortSignal.timeout(timeoutMs);
