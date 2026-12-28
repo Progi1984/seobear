@@ -4,6 +4,7 @@ import { delimiter, dirname, join } from 'node:path';
 import type { Config } from '../core/config';
 import { createReport, toFindings } from '../core/report';
 import type { Finding, Report, RuleMeta } from '../core/types';
+import { siteDomain } from '../utils/domain';
 import { UsageError } from '../utils/target';
 import { findPlaywright } from './playwright';
 
@@ -11,6 +12,7 @@ export const LIGHTHOUSE_RULES: RuleMeta[] = [
   { id: 'lighthouse-score', severity: 'error', category: 'performance', description: 'Lighthouse scores must reach the minimum requested' },
   { id: 'lighthouse-vitals', severity: 'warning', category: 'performance', description: 'Lab metrics should be in the "good" range' },
   { id: 'lighthouse-redirect', severity: 'warning', category: 'performance', description: 'Lighthouse must measure the page requested, not another one' },
+  { id: 'lighthouse-js-budget', severity: 'error', category: 'performance', description: 'JavaScript must stay within the budget requested' },
   { id: 'lighthouse-audit', severity: 'info', category: 'performance', description: 'Improvements suggested by Lighthouse' },
 ];
 
@@ -28,7 +30,7 @@ interface LighthouseResult {
   finalDisplayedUrl?: string;
   runtimeError?: { code: string; message: string };
   categories: Partial<Record<Category, { score: number | null; auditRefs: { id: string; weight: number }[] }>>;
-  audits: Record<string, { id: string; title: string; score: number | null; numericValue?: number; displayValue?: string }>;
+  audits: Record<string, { id: string; title: string; score: number | null; numericValue?: number; displayValue?: string; details?: { items?: Record<string, unknown>[] } }>;
 }
 
 export interface LighthouseOptions {
@@ -36,6 +38,10 @@ export interface LighthouseOptions {
   /** For each run. */
   timeoutMs: number;
   desktop: boolean;
+  /** Largest weight of JavaScript, in KB. */
+  maxJsKb?: number;
+  /** URL patterns that Chrome must not load. */
+  blocked: string[];
   minimum: Partial<Record<Category, number>>;
 }
 
@@ -68,11 +74,14 @@ async function chromePath(): Promise<string | undefined> {
   }
 }
 
-async function runOnce([program, ...first]: string[], url: string, { desktop, timeoutMs }: LighthouseOptions, chrome?: string): Promise<LighthouseResult> {
+async function runOnce(
+  [program, ...first]: string[], url: string, { desktop, timeoutMs, blocked }: LighthouseOptions, chrome?: string,
+): Promise<LighthouseResult> {
   const args = [
     ...first, url, '--output=json', '--output-path=stdout', '--quiet', `--only-categories=${CATEGORIES.join(',')}`,
     `--chrome-flags=--headless=new${process.env.CI ? ' --no-sandbox' : ''}`,
     ...(desktop ? ['--preset=desktop'] : []),
+    ...blocked.map((pattern) => `--blocked-url-patterns=${pattern}`),
   ];
   const { code, stdout, stderr } = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     const child = spawn(program, args, {
@@ -127,6 +136,33 @@ export function medianRun(runs: LighthouseResult[]): LighthouseResult {
   return [...usable].sort((a, b) => (score(a, 'performance') ?? 0) - (score(b, 'performance') ?? 0))[Math.floor((usable.length - 1) / 2)];
 }
 
+export interface Script {
+  url: string;
+  bytes: number;
+  /** Main thread time. Lighthouse leaves out the scripts that cost almost nothing. */
+  cpuMs: number;
+  thirdParty: boolean;
+}
+
+/** Every script loaded by the page, trackers included, heaviest first. */
+export function loadedScripts(result: LighthouseResult, pageUrl: string): Script[] {
+  const items = (id: string) => result.audits[id]?.details?.items ?? [];
+  const cpu = new Map(items('bootup-time').map((i) => [String(i.url), Number(i.total) || 0]));
+  const site = siteDomain(new URL(result.finalDisplayedUrl ?? pageUrl).hostname);
+  const scripts = new Map<string, Script>();
+  for (const item of items('network-requests')) {
+    const url = String(item.url);
+    if (item.resourceType !== 'Script' || !/^https?:/.test(url)) continue;
+    scripts.set(url, {
+      url,
+      bytes: (scripts.get(url)?.bytes ?? 0) + (Number(item.transferSize) || 0),
+      cpuMs: Math.round(cpu.get(url) ?? 0),
+      thirdParty: siteDomain(new URL(url).hostname) !== site,
+    });
+  }
+  return [...scripts.values()].sort((a, b) => b.bytes - a.bytes);
+}
+
 /** Address without its host: going to HTTPS or to www is not another page. */
 const pathOf = (url: string) => (URL.canParse(url) ? new URL(url).pathname.replace(/\/$/, '') + new URL(url).search : url);
 
@@ -139,9 +175,10 @@ export interface LighthouseOutcome {
 export async function lighthouse(urls: URL[], options: LighthouseOptions, config: Config): Promise<LighthouseOutcome> {
   const command = findLighthouse();
   const chrome = await chromePath();
-  const [scoreRule, vitalsRule, redirectRule, auditRule] = LIGHTHOUSE_RULES;
+  const [scoreRule, vitalsRule, redirectRule, budgetRule, auditRule] = LIGHTHOUSE_RULES;
   const findings: Finding[] = [];
   const pages: Record<string, unknown>[] = [];
+  const rows: (string | number)[][] = [];
   const failures: string[] = [];
 
   for (const { href: url } of urls) {
@@ -183,6 +220,15 @@ export async function lighthouse(urls: URL[], options: LighthouseOptions, config
         findings.push(...toFindings(vitalsRule, `${label} is ${shown}${unit} (good: ${good}${unit} or less)`, url, config));
       }
     }
+    const scripts = loadedScripts(result, url);
+    const sum = (list: Script[]) => Math.round(list.reduce((total, s) => total + s.bytes, 0) / 1024);
+    const javascript = { files: scripts.length, kb: sum(scripts), thirdPartyKb: sum(scripts.filter((s) => s.thirdParty)) };
+    const exactKb = scripts.reduce((total, s) => total + s.bytes, 0) / 1024;
+    if (options.maxJsKb !== undefined && exactKb > options.maxJsKb) {
+      const details = scripts.map((s) => `${Math.round(s.bytes / 1024)} KB ${s.url}`);
+      findings.push(...toFindings(budgetRule, { message: `${Math.ceil(exactKb * 10) / 10} KB of JavaScript (budget ${options.maxJsKb} KB)`, details }, url, config));
+    }
+    for (const s of scripts) rows.push([Math.round(s.bytes / 1024), s.cpuMs, s.thirdParty ? 'yes' : 'no', s.url, ...(urls.length > 1 ? [url] : [])]);
     const improvements = CATEGORIES.flatMap((c) =>
       (result.categories[c]?.auditRefs ?? []).flatMap(({ id }) => {
         const audit = result.audits[id];
@@ -193,15 +239,19 @@ export async function lighthouse(urls: URL[], options: LighthouseOptions, config
       const details = [...new Set(improvements)];
       findings.push(...toFindings(auditRule, { message: `${details.length} possible improvement(s)`, details }, url, config));
     }
-    pages.push({ url, measured, scores, vitals, runs: runs.length });
+    pages.push({ url, measured, scores, vitals, javascript, scripts, runs: runs.length });
   }
 
   const stats = Object.fromEntries(
-    pages.map(({ url, scores }) => [
+    pages.map(({ url, scores, javascript }) => [
       String(url),
-      CATEGORIES.map((c) => `${c} ${(scores as Record<Category, number | null>)[c] ?? 'not computed'}`).join(', '),
+      [
+        ...CATEGORIES.map((c) => `${c} ${(scores as Record<Category, number | null>)[c] ?? 'not computed'}`),
+        `${(javascript as { kb: number }).kb} KB of JavaScript (${(javascript as { thirdPartyKb: number }).thirdPartyKb} KB from third parties)`,
+      ].join(', '),
     ]),
   );
-  const report = createReport({ command: 'lighthouse', target: urls.map((u) => u.href).join(', '), findings, stats, data: { pages } }, config);
+  const table = { columns: ['KB', 'CPU ms', 'third party', 'script', ...(urls.length > 1 ? ['page'] : [])], rows };
+  const report = createReport({ command: 'lighthouse', target: urls.map((u) => u.href).join(', '), findings, stats, table, data: { pages } }, config);
   return { report, failures };
 }

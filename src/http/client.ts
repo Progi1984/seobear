@@ -49,6 +49,8 @@ export interface HttpClientOptions {
   /** Extra headers, only sent to the URLs accepted by `headersFor`. */
   headers?: Record<string, string>;
   headersFor?: (url: URL) => boolean;
+  /** Harmless headers sent to every host. */
+  publicHeaders?: Record<string, string>;
   maxRedirects?: number;
   maxBytes?: number;
   fetchImpl?: typeof fetch;
@@ -125,6 +127,7 @@ export class HttpClient {
       userAgent: options.userAgent ?? DEFAULT_USER_AGENT,
       headers: options.headers ?? {},
       headersFor: options.headersFor ?? (() => false),
+      publicHeaders: options.publicHeaders ?? {},
       maxRedirects: options.maxRedirects ?? 10,
       maxBytes: options.maxBytes ?? 10 * 1024 * 1024,
       fetchImpl: options.fetchImpl ?? createFetch(options.timeoutMs ?? 15_000),
@@ -208,11 +211,11 @@ export class HttpClient {
   }
 
   private async sendOnce(url: string, request: RequestOptions, cookies: string) {
-    const { fetchImpl, timeoutMs, userAgent, headers, headersFor } = this.options;
+    const { fetchImpl, timeoutMs, userAgent, headers, headersFor, publicHeaders } = this.options;
     const maxBytes = request.maxBytes ?? this.options.maxBytes;
     // Credentials must not leak to third parties through links or redirects.
     const custom = headersFor(new URL(url)) ? headers : {};
-    const sent: Record<string, string> = { 'user-agent': userAgent, accept: '*/*', ...custom, ...request.headers };
+    const sent: Record<string, string> = { 'user-agent': userAgent, accept: '*/*', ...publicHeaders, ...custom, ...request.headers };
     if (cookies) sent.cookie = sent.cookie ? `${sent.cookie}; ${cookies}` : cookies;
     const timeout = AbortSignal.timeout(timeoutMs);
     const response = await fetchImpl(url, {

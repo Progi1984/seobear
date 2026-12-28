@@ -1,10 +1,12 @@
-import type { Browser, BrowserContext, Route } from 'playwright';
+import type { Browser, BrowserContext, Page as PlaywrightPage, Route } from 'playwright';
 import type { PageLoader } from '../crawl/crawler';
+import { matchesPattern } from '../core/config';
 import { DEFAULT_USER_AGENT, HttpError, type HttpClient, type HttpResult } from '../http/client';
 import { parsePage, type Page } from '../page/parse';
 import { isLocalHost } from '../utils/network';
 import { UsageError } from '../utils/target';
 import { findPlaywright } from './playwright';
+import { PRIVACY_HEADERS, type TrackerFilter } from './trackers';
 
 export interface RendererOptions {
   timeoutMs: number;
@@ -13,6 +15,10 @@ export interface RendererOptions {
   headers: Record<string, string>;
   headersFor: (url: URL) => boolean;
   insecure?: boolean;
+  /** Requests that must not be sent. */
+  isTracker?: TrackerFilter;
+  /** Same, as patterns: Chromium also applies them to redirects. */
+  trackingPatterns?: string[];
 }
 
 type MayLoad = Parameters<PageLoader>[2];
@@ -84,8 +90,15 @@ export class Renderer {
       acceptDownloads: false,
       // Requests made by service workers would escape the rules below.
       serviceWorkers: 'block',
+      extraHTTPHeaders: this.options.isTracker ? PRIVACY_HEADERS : undefined,
     });
     try {
+      if (this.options.isTracker) {
+        await context.addInitScript(() => {
+          Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' });
+          Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true });
+        });
+      }
       // Only popups: the audited page has its own rules.
       await context.route('**/*', (route) => route.abort());
       const seen = new Set<string>();
@@ -131,6 +144,7 @@ export class Renderer {
       await context.grantPermissions(['local-network-access'], { origin }).catch(() => undefined);
     }
     const tab = await context.newPage();
+    await this.blockRedirects(context, tab, response.url);
     const deadline = Date.now() + this.options.timeoutMs;
     const timeLeft = () => Math.max(1, deadline - Date.now());
     let isServed = false;
@@ -157,7 +171,7 @@ export class Renderer {
           }
           if (++reloads > MAX_RELOADS) return await route.abort('aborted');
         }
-        await this.send(route, mayLoad);
+        await this.send(route, response.url, mayLoad);
       } catch {
         // The page is closed, or the server does not answer.
         await route.abort().catch(() => undefined);
@@ -191,6 +205,15 @@ export class Renderer {
     }
   }
 
+  /** `route` only sees the first address of a request, not where it is redirected. */
+  private async blockRedirects(context: BrowserContext, tab: PlaywrightPage, url: string): Promise<void> {
+    const urls = (this.options.trackingPatterns ?? []).filter((pattern) => !matchesPattern(pattern, url));
+    if (!urls.length) return;
+    const session = await context.newCDPSession(tab);
+    await session.send('Network.enable');
+    await session.send('Network.setBlockedURLs', { urls });
+  }
+
   /** Cookies given by the user, and those received with the page. */
   private async addCookies(context: BrowserContext, { url, cookies = '' }: HttpResult): Promise<void> {
     const own = this.options.headersFor(new URL(url)) ? this.cookie : '';
@@ -202,11 +225,13 @@ export class Renderer {
   }
 
   /** Sends the request of a page. Credentials only go to the audited host, even when it redirects elsewhere. */
-  private async send(route: Route, mayLoad: MayLoad): Promise<void> {
+  private async send(route: Route, page: string, mayLoad: MayLoad): Promise<void> {
     const request = route.request();
     let url = request.url();
     let method = request.method();
-    const isAllowed = async () => !mayLoad || (await mayLoad(url));
+    // The audited page itself is always loaded, whatever its address.
+    const isPage = request.isNavigationRequest() && !request.frame().parentFrame();
+    const isAllowed = async () => (isPage || !this.options.isTracker?.(url, page)) && (!mayLoad || (await mayLoad(url)));
     if (!(await isAllowed())) return route.abort('blockedbyclient');
     if (!Object.keys(this.headers).length || !this.options.headersFor(new URL(url))) return route.continue();
 

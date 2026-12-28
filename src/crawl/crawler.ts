@@ -19,6 +19,10 @@ export interface CrawlOptions {
   ignoreRobots: boolean;
   checkExternal: boolean;
   checkResources: boolean;
+  /** Resources that are not requested, so that the crawl is not counted as a visit. */
+  isTracker?: (url: string, page: string) => boolean;
+  /** Links that are not checked, because following them records a visit or a click. */
+  isTrackingLink?: (url: string) => boolean;
 }
 
 export const DEFAULT_CRAWL_OPTIONS: CrawlOptions = {
@@ -67,6 +71,8 @@ export interface Site {
   sitemap: SitemapResult;
   external: Map<string, Checked>;
   resources: Map<string, Checked>;
+  /** Links and resources not requested, to stay out of the statistics. */
+  trackers: Set<string>;
   /** Canonical and hreflang URLs that the crawl did not meet. */
   targets: Map<string, Checked>;
   llmsTxt: boolean;
@@ -179,6 +185,7 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
     sitemap: await readSitemaps(client, robots.sitemaps, origin),
     external: new Map(),
     resources: new Map(),
+    trackers: new Set(),
     targets: new Map(),
     llmsTxt: llms?.status === 200 && !/html/i.test(llms.headers['content-type'] ?? ''),
     notFoundStatus: missing?.status,
@@ -279,15 +286,20 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
     }
   }
 
-  const check = async (urls: Iterable<string>, results: Map<string, Checked>) =>
-    forEachLimit(urls, options.concurrency, async (url) =>
-      void results.set(url, await checkUrl(client, url, isInternal(url) ? { pace, follow: (target) => !isInternal(target) || isPermitted(target) } : {})));
+  /** `isExcluded` tells which addresses must not be requested, nor reached through a redirect. */
+  const check = async (urls: Iterable<string>, results: Map<string, Checked>, isExcluded: (url: string) => boolean = () => false) =>
+    forEachLimit(urls, options.concurrency, async (url) => {
+      if (isExcluded(url)) return void site.trackers.add(url);
+      const isOwn = isInternal(url);
+      const follow = (target: string) => !isExcluded(target) && (!isOwn || !isInternal(target) || isPermitted(target));
+      results.set(url, await checkUrl(client, url, { follow, ...(isOwn ? { pace } : {}) }));
+    });
   if (options.checkExternal) {
-    await check(new Set(pages.flatMap((p) => p.links.map((l) => l.url)).filter((u) => !isInternal(u))), site.external);
+    await check(new Set(pages.flatMap((p) => p.links.map((l) => l.url)).filter((u) => !isInternal(u))), site.external, options.isTrackingLink);
   }
   if (options.checkResources) {
     const resources = pages.flatMap((p) => [...p.resources, ...p.images.map((i) => i.src)]);
-    await check(new Set(resources.filter((url) => url && (!isInternal(url) || isPermitted(url)))), site.resources);
+    await check(new Set(resources.filter((url) => url && (!isInternal(url) || isPermitted(url)))), site.resources, (url) => options.isTracker?.(url, origin) ?? false);
   }
   // As many as pages at most: a site in sixty languages has thousands of alternates.
   const declared = [...linking.flatMap((p) => p.canonical ?? []), ...linking.flatMap((p) => p.hreflangs.map((h) => h.url))];

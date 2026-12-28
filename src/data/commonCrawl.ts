@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { createGunzip } from 'node:zlib';
 import { ApiClient } from '../api/request';
 import { DEFAULT_USER_AGENT } from '../http/client';
+import { SHARED_SUFFIX } from '../utils/domain';
 import { warn } from '../utils/output';
 import { parseTarget, UsageError } from '../utils/target';
 
@@ -313,13 +314,10 @@ export class WebGraph {
 /** Common Crawl aggregates hosts by registered domain. */
 export const registeredDomain = (input: string) => parseTarget(input).hostname.replace(/^www\./, '');
 
-/** Endings under which anyone can have a domain: co.uk, com.au, gouv.fr... */
-const SHARED = /^(ac|asso|co|com|edu|gob|gouv|gov|govt|ltd|me|ne|net|nhs|nom|or|org|plc|sch)\.[a-z]{2}$/;
-
 /** a.b.example.com: b.example.com, then example.com. */
 function parentsOf(domain: string): string[] {
   const labels = domain.split('.');
-  return labels.slice(1, -1).map((_, i) => labels.slice(i + 1).join('.')).filter((parent) => !SHARED.test(parent));
+  return labels.slice(1, -1).map((_, i) => labels.slice(i + 1).join('.')).filter((parent) => !SHARED_SUFFIX.test(parent));
 }
 
 const DOMAINS_IN_GRAPH = 126_000_000;

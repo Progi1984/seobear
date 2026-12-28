@@ -38,10 +38,12 @@ export interface Config {
   ignore: { rule?: string; url?: string }[];
   headers: Record<string, string>;
   crawl: CrawlConfig;
+  /** Trackers to block in addition to the known ones, `*` is a wildcard. */
+  blockTrackers: string[];
 }
 
 const CONFIG_FILE = 'seobear.config.json';
-const KEYS = ['$schema', 'failOn', 'rules', 'thresholds', 'ignore', 'headers', 'crawl'];
+const KEYS = ['$schema', 'failOn', 'rules', 'thresholds', 'ignore', 'headers', 'crawl', 'blockTrackers'];
 
 export const defaultConfig = (): Config => ({
   failOn: 'error',
@@ -50,12 +52,24 @@ export const defaultConfig = (): Config => ({
   ignore: [],
   headers: {},
   crawl: {},
+  blockTrackers: [],
 });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 export function isFailOn(value: unknown): value is FailOn {
   return value === 'never' || SEVERITIES.includes(value as Severity);
+}
+
+/** "stats.example.com" and "https://stats.example.com" mean the whole host: as they are, they would match nothing. */
+function trackerPatterns(value: string): string[] {
+  const pattern = value.trim();
+  if (pattern.startsWith('*')) return [pattern];
+  if (pattern.startsWith('/')) return [`*://*${pattern}`];
+  const [scheme, address] = pattern.includes('://') ? pattern.split(/(?<=:\/\/)/, 2) : ['', pattern];
+  const isHost = !/[/*]/.test(address.replace(/\/$/, ''));
+  const full = isHost ? `${address.replace(/\/$/, '')}/*` : address;
+  return scheme ? [`${scheme}${full}`] : [`*://${full}`, `*://*.${full}`];
 }
 
 /** Loads `seobear.config.json`, or the given file. `knownRules` catches typos in rule names. */
@@ -125,6 +139,12 @@ export function loadConfig(file: string | undefined, knownRules: ReadonlySet<str
         return resolved;
       });
     }
+  }
+  if (raw.blockTrackers !== undefined) {
+    if (!Array.isArray(raw.blockTrackers) || raw.blockTrackers.some((v) => typeof v !== 'string' || !v.trim())) {
+      return fail('blockTrackers must be a list of URL patterns');
+    }
+    config.blockTrackers = raw.blockTrackers.flatMap(trackerPatterns);
   }
   if (raw.crawl !== undefined) {
     if (!isObject(raw.crawl)) return fail('crawl must be an object');
