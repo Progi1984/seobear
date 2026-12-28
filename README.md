@@ -177,6 +177,15 @@ seobear ai:visibility example.com "What is the best SEO tool?" --brand Example \
 
 Asks each question with web search on, then checks whether the brand is mentioned and the site cited, compared with competitors. Needs `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `PERPLEXITY_API_KEY`; each answer is billed by the provider. A question that fails, or whose answer is refused or cut short, is left out of the figures: the exit code is then 2. Answers vary: follow trends rather than single results.
 
+```sh
+seobear ai:visibility example.com --file questions.txt --brand Example --assistant perplexity:low --format json > answers.json
+seobear ai:sources answers.json --check
+```
+
+`ai:sources` lists the sites that these answers cite, starting with those cited when your brand is absent: that is where being present may help. It asks no new question, and accepts several reports.
+
+`--check` reads the cited pages (50 at most, see `--max-pages`) to see whether they name your brand. robots.txt is respected. Pages that refuse robots or need JavaScript are shown as unknown.
+
 ## Paid data (optional)
 
 No free source gives search volumes, or the traffic and full backlinks of other sites. These commands use [DataForSEO](https://dataforseo.com), billed per request without subscription. Set `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`; the cost of each run is in the report.
@@ -310,7 +319,7 @@ Jenkins and others also read the `junit` format.
 | Rank Tracker | `rank` | Free, or paid for live results |
 | Volume, difficulty, any site's traffic and backlinks, competitors | `paid:*` | Paid per request |
 | Content Explorer | `paid:mentions` | Paid per request |
-| Brand Radar | `ai:visibility` | Paid per request |
+| Brand Radar | `ai:visibility`, `ai:sources` | Paid per request |
 | Web Analytics, Social Media Manager, GBP Monitor, Content Kit | Not covered | |
 
 ## Configuration

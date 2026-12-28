@@ -209,6 +209,6 @@ export async function aiVisibility(
         return [name, percent(own, (d) => d.mentioned), percent(own, (d) => d.cited), own.length];
       }),
     },
-    data: { answers: details },
+    data: { brand: options.brand, site: host, answers: details },
   }, config);
 }

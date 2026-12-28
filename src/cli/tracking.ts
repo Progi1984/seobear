@@ -2,9 +2,11 @@ import { InvalidArgumentError, Option, type Command } from 'commander';
 import { aiVisibility, createAssistant } from '../api/aiVisibility';
 import { contentMentions, DataForSeo, keywordMetrics, MAX_DEPTH, organicCompetitors, organicKeywords, paidBacklinks } from '../api/dataForSeo';
 import { SearchConsole } from '../api/searchConsole';
+import { aiSources } from '../commands/aiSources';
 import { searchConsoleRanks, serpRanks, trackRanks } from '../commands/rank';
+import { readReport } from '../core/baseline';
 import { UsageError } from '../utils/target';
-import { collect, positiveInt, withReportOptions, type ReportOptions } from './options';
+import { collect, createClient, positiveInt, withReportOptions, type ReportOptions } from './options';
 import { readList, runReport } from './search';
 
 interface MarketFlags {
@@ -89,4 +91,19 @@ export function registerTrackingCommands(program: Command): void {
       if (!all.length) throw new UsageError('No prompt: give some as arguments, or use --file');
       return aiVisibility(o.assistant.map((spec) => createAssistant(spec)), all, { brand: o.brand, site, competitors: o.competitor ?? [] }, config);
     }));
+
+  withReportOptions(
+    program
+      .command('ai:sources <reports...>')
+      .description('Sites that AI assistants cite, from JSON reports of ai:visibility: where to be present')
+      .option('--check', 'read the cited pages to see whether they name the brand')
+      .option('--max-pages <n>', 'pages to read with --check', positiveInt, 50)
+      .option('--limit <n>', 'sites to display', positiveInt, 30),
+  ).action((files: string[], o: ReportOptions & { check?: boolean; maxPages: number; limit: number }) =>
+    runReport(o, (config) =>
+      aiSources(files.map(readReport), {
+        limit: o.limit,
+        // No host: headers of the configuration belong to the audited site only.
+        check: o.check ? { client: createClient({ timeout: 15_000 }), pages: o.maxPages } : undefined,
+      }, config)));
 }

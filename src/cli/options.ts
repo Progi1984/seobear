@@ -140,9 +140,9 @@ function requestHeaders(options: NetworkOptions, config?: Config): Record<string
 /** HTTP client for the audited site: `target` limits where credentials are sent. */
 export function createClient(
   options: NetworkOptions & TrackerFlag,
-  target: URL,
+  target?: URL,
   config?: Config,
-  scope = credentialScope(target),
+  scope = target && credentialScope(target),
 ): HttpClient {
   const headers = requestHeaders(options, config);
   if (options.insecure) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';

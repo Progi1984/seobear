@@ -29,7 +29,7 @@ export async function startServer(handler: RequestListener): Promise<TestServer>
   };
 }
 
-type Route = { status?: number; location?: string; body?: string; headers?: Record<string, string>; error?: string };
+export type Route = { status?: number; location?: string; body?: string; headers?: Record<string, string>; error?: string };
 
 /** Fake `fetch` for the cases a local server cannot cover: real domains, HTTPS, DNS failures. */
 export function fakeFetch(routes: Record<string, Route>): typeof fetch {
