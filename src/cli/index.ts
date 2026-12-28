@@ -35,6 +35,7 @@ import {
 } from './options';
 import { registerDataCommands } from './data';
 import { registerSearchCommands } from './search';
+import { registerTrackingCommands } from './tracking';
 
 /** The redirects to check go through both hosts: www and non-www. */
 function doctorClient(domain: string, options: NetworkOptions) {
@@ -160,6 +161,7 @@ export function buildProgram(): Command {
 
   registerSearchCommands(program);
   registerDataCommands(program);
+  registerTrackingCommands(program);
 
   program
     .command('rules')

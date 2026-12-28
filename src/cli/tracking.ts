@@ -1,0 +1,82 @@
+import { Option, type Command } from 'commander';
+import { aiVisibility, createAssistant } from '../api/aiVisibility';
+import { contentMentions, DataForSeo, keywordMetrics, organicCompetitors, organicKeywords, paidBacklinks } from '../api/dataForSeo';
+import { SearchConsole } from '../api/searchConsole';
+import { searchConsoleRanks, serpRanks, trackRanks } from '../commands/rank';
+import { UsageError } from '../utils/target';
+import { collect, positiveInt, withReportOptions, type ReportOptions } from './options';
+import { readList, runReport } from './search';
+
+interface MarketFlags {
+  location: string;
+  lang: string;
+}
+const withMarketOptions = (command: Command) =>
+  command.option('--location <name>', 'country or city, as named by DataForSEO', 'United States').option('--lang <code>', 'language', 'en');
+
+export function registerTrackingCommands(program: Command): void {
+  withReportOptions(
+    withMarketOptions(
+      program
+        .command('rank <site> [keywords...]')
+        .description('Track the position of keywords, and report the ones that fall')
+        .addOption(new Option('--source <source>', 'gsc is free, dataforseo reads live results and is billed').choices(['gsc', 'dataforseo']).default('gsc'))
+        .option('--file <file>', 'keywords, one per line')
+        .option('--history <file>', 'JSON Lines file where positions are kept between runs')
+        .option('--drop <n>', 'report keywords that lose this many positions', positiveInt, 3)
+        .option('--depth <n>', 'results to read with dataforseo', positiveInt, 50),
+    ),
+  ).action((site: string, keywords: string[], o: ReportOptions & MarketFlags & { source: string; file?: string; history?: string; drop: number; depth: number }) =>
+    runReport(o, async (config) => {
+      const all = [...keywords, ...(o.file ? readList(o.file) : [])];
+      const options = { site, history: o.history, drop: o.drop };
+      if (o.source === 'gsc') {
+        return trackRanks(searchConsoleRanks(new SearchConsole(), site), all, { ...options, series: `gsc ${site}` }, config);
+      }
+      const api = new DataForSeo();
+      const series = `dataforseo ${site} ${o.location} ${o.lang}`;
+      return trackRanks(serpRanks(api, site, o, o.depth), all, { ...options, series }, config, () => ({ Cost: api.costText() }));
+    }));
+
+  withReportOptions(
+    withMarketOptions(program.command('paid:keywords [keywords...]').description('DataForSEO: volume, difficulty and CPC (billed)').option('--file <file>', 'keywords, one per line')),
+  ).action((keywords: string[], o: ReportOptions & MarketFlags & { file?: string }) =>
+    runReport(o, async (config) => {
+      const all = [...keywords, ...(o.file ? readList(o.file) : [])];
+      if (!all.length) throw new UsageError('No keyword: give some as arguments, or use --file');
+      return keywordMetrics(new DataForSeo(), all, o, config);
+    }));
+
+  withReportOptions(
+    withMarketOptions(program.command('paid:organic <domain>').description('DataForSEO: keywords and estimated traffic of any site (billed)').option('--limit <n>', 'keywords', positiveInt, 100)),
+  ).action((domain: string, o: ReportOptions & MarketFlags & { limit: number }) =>
+    runReport(o, (config) => organicKeywords(new DataForSeo(), domain, o, o.limit, config)));
+
+  withReportOptions(
+    withMarketOptions(program.command('paid:competitors <domain>').description('DataForSEO: sites ranking for the same keywords (billed)').option('--limit <n>', 'competitors', positiveInt, 20)),
+  ).action((domain: string, o: ReportOptions & MarketFlags & { limit: number }) =>
+    runReport(o, (config) => organicCompetitors(new DataForSeo(), domain, o, o.limit, config)));
+
+  withReportOptions(
+    program.command('paid:backlinks <domain>').description('DataForSEO: backlinks of any site, with anchors (billed)').option('--limit <n>', 'backlinks', positiveInt, 100),
+  ).action((domain: string, o: ReportOptions & { limit: number }) => runReport(o, (config) => paidBacklinks(new DataForSeo(), domain, o.limit, config)));
+
+  withReportOptions(
+    program.command('paid:mentions <keyword>').description('DataForSEO: pages mentioning a brand or a topic (billed)').option('--limit <n>', 'pages', positiveInt, 50),
+  ).action((keyword: string, o: ReportOptions & { limit: number }) => runReport(o, (config) => contentMentions(new DataForSeo(), keyword, o.limit, config)));
+
+  withReportOptions(
+    program
+      .command('ai:visibility <site> [prompts...]')
+      .description('Ask AI assistants questions and check whether they mention and cite you (billed by each provider)')
+      .requiredOption('--brand <name>', 'name to look for in the answers')
+      .requiredOption('--assistant <provider:model>', 'openai:<model>, anthropic:<model> or perplexity:<effort> (repeatable)', collect)
+      .option('--competitor <name>', 'competitor to look for (repeatable)', collect)
+      .option('--file <file>', 'prompts, one per line'),
+  ).action((site: string, prompts: string[], o: ReportOptions & { brand: string; assistant: string[]; competitor?: string[]; file?: string }) =>
+    runReport(o, async (config) => {
+      const all = [...prompts, ...(o.file ? readList(o.file) : [])];
+      if (!all.length) throw new UsageError('No prompt: give some as arguments, or use --file');
+      return aiVisibility(o.assistant.map((spec) => createAssistant(spec)), all, { brand: o.brand, site, competitors: o.competitor ?? [] }, config);
+    }));
+}

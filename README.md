@@ -114,6 +114,35 @@ What to expect:
 - The authority score is not the Domain Rating of Ahrefs: only compare it with itself.
 - `keywords` has no search volume, and relies on public but undocumented addresses that may refuse robots.
 
+## Rank tracking
+
+```sh
+seobear rank example.com --file keywords.txt --history ranks.jsonl
+```
+
+Each run adds a line per keyword to the history, and reports the keywords that lose `--drop` positions or disappear. With `--source gsc` (default, free), positions are the average of the last week in Search Console. With `--source dataforseo`, they come from live Google results, for any site.
+
+## AI assistants
+
+```sh
+seobear ai:visibility example.com "What is the best SEO tool?" --brand Example \
+  --competitor Rival --assistant openai:<model> --assistant anthropic:<model> --assistant perplexity:low
+```
+
+Asks each question with web search on, then checks whether the brand is mentioned and the site cited, compared with competitors. Needs `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `PERPLEXITY_API_KEY`; each answer is billed by the provider. Answers vary: follow trends rather than single results.
+
+## Paid data (optional)
+
+No free source gives search volumes, or the traffic and full backlinks of other sites. These commands use [DataForSEO](https://dataforseo.com), billed per request without subscription. Set `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`; the cost of each run is in the report.
+
+| Command | Data |
+|---|---|
+| `paid:keywords [keywords...]` | Volume, difficulty, CPC (`--location France --lang fr`) |
+| `paid:organic <domain>` | Keywords and estimated traffic of any site |
+| `paid:competitors <domain>` | Sites ranking for the same keywords |
+| `paid:backlinks <domain>` | Backlinks with anchor, follow and date |
+| `paid:mentions <keyword>` | Pages mentioning a brand or a topic |
+
 ## Reports
 
 The report is printed in the `--format` of your choice. `--report <format>=<file>` also writes files, and can be repeated:
