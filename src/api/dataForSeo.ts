@@ -1,6 +1,7 @@
 import type { Config } from '../core/config';
 import { createReport } from '../core/report';
 import type { Report } from '../core/types';
+import { uniqueKeywords } from '../utils/keywords';
 import { parseTarget, UsageError } from '../utils/target';
 import { ApiClient, requireEnv, type ApiOptions } from './request';
 
@@ -25,6 +26,10 @@ export interface SerpResult {
 }
 
 const SUCCESS = 20_000;
+/** A valid answer: Google has nothing for this request. */
+const NO_RESULTS = 40_102;
+/** Results that DataForSEO reads at most. Each page of 10 is billed. */
+export const MAX_DEPTH = 200;
 const round = (value: number | null | undefined) => Math.round(value ?? 0);
 
 /** Pay-as-you-go data that no free source offers. Every call is billed. */
@@ -53,6 +58,7 @@ export class DataForSeo {
     });
     this.cost += data.cost ?? 0;
     const result = data.tasks?.[0];
+    if (result?.status_code === NO_RESULTS) return [];
     if (data.status_code !== SUCCESS || result?.status_code !== SUCCESS) {
       throw new Error(`DataForSEO: ${result?.status_message ?? data.status_message}`);
     }
@@ -80,15 +86,28 @@ const hostOf = (input: string) => parseTarget(input).hostname.replace(/^www\./, 
 const inMarket = (market: Market) => ({ location_name: market.location, language_code: market.lang });
 const MAX_KEYWORDS = 1000;
 
-export async function keywordMetrics(api: DataForSeo, keywords: string[], market: Market, config: Config): Promise<Report> {
+/** The results already paid for are kept when the next request fails. */
+async function optional<T>(failures: string[], name: string, request: Promise<T | undefined>): Promise<T | undefined> {
+  try {
+    return await request;
+  } catch (error) {
+    failures.push(`${name}: ${(error as Error).message}`);
+    return undefined;
+  }
+}
+
+export async function keywordMetrics(api: DataForSeo, inputs: string[], market: Market, config: Config): Promise<Report> {
+  const keywords = uniqueKeywords(inputs);
+  const failures: string[] = [];
   if (keywords.length > MAX_KEYWORDS) throw new UsageError(`${MAX_KEYWORDS} keywords at most`);
   type Volume = { keyword: string; search_volume: number | null; cpc: number | null; competition: string | null };
   type Difficulty = { items: { keyword: string; keyword_difficulty: number | null }[] | null };
   const volumes = await api.callAll<Volume>('keywords_data/google_ads/search_volume/live', { keywords, ...inMarket(market) });
-  const difficulty = await api.call<Difficulty>('dataforseo_labs/google/bulk_keyword_difficulty/live', { keywords, ...inMarket(market) });
+  const difficulty = await optional(failures, 'Difficulty',
+    api.call<Difficulty>('dataforseo_labs/google/bulk_keyword_difficulty/live', { keywords, ...inMarket(market) }));
   const difficulties = new Map((difficulty?.items ?? []).map((i) => [i.keyword.toLowerCase(), i.keyword_difficulty]));
   return createReport({
-    command: 'paid:keywords', target: `${market.location}, ${market.lang}`, findings: [],
+    command: 'paid:keywords', target: `${market.location}, ${market.lang}`, findings: [], failures,
     stats: { Keywords: keywords.length, Cost: api.costText() },
     table: {
       columns: ['keyword', 'volume', 'difficulty', 'cpc', 'competition'],
@@ -149,11 +168,12 @@ export async function paidBacklinks(api: DataForSeo, input: string, limit: numbe
   type Links = { items: { url_from: string; url_to: string; anchor: string | null; alt?: string | null; dofollow: boolean; domain_from_rank: number; first_seen: string; is_lost: boolean }[] | null };
   const target = hostOf(input);
   const summary = await api.call<Summary>('backlinks/summary/live', { target, rank_scale: 'one_hundred' });
-  const links = await api.call<Links>('backlinks/backlinks/live', {
+  const failures: string[] = [];
+  const links = await optional(failures, 'List of backlinks', api.call<Links>('backlinks/backlinks/live', {
     target, limit, mode: 'one_per_domain', order_by: ['domain_from_rank,desc'], rank_scale: 'one_hundred',
-  });
+  }));
   return createReport({
-    command: 'paid:backlinks', target, findings: [],
+    command: 'paid:backlinks', target, findings: [], failures,
     stats: {
       'Domain rank': `${summary?.rank ?? 0}/100`, Backlinks: summary?.backlinks ?? 0, 'Referring domains': summary?.referring_domains ?? 0,
       'Broken backlinks': summary?.broken_backlinks ?? 0, 'Spam score': summary?.backlinks_spam_score ?? 0, Cost: api.costText(),

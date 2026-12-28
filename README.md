@@ -120,7 +120,10 @@ What to expect:
 seobear rank example.com --file keywords.txt --history ranks.jsonl
 ```
 
-Each run adds a line per keyword to the history, and reports the keywords that lose `--drop` positions or disappear. With `--source gsc` (default, free), positions are the average of the last week in Search Console. With `--source dataforseo`, they come from live Google results, for any site.
+Each run adds a line per keyword to the history, and reports the keywords that disappear, or lose `--drop` positions since the last run or since their best position of the last 30 days.
+
+- `--source gsc` (default, free): average position of the last week in Search Console, for all countries and languages.
+- `--source dataforseo`: live Google results, for any site, in the market given by `--location` and `--lang`. Each page of 10 results is billed: the default `--depth 50` costs up to five pages per keyword.
 
 ## AI assistants
 
@@ -129,7 +132,7 @@ seobear ai:visibility example.com "What is the best SEO tool?" --brand Example \
   --competitor Rival --assistant openai:<model> --assistant anthropic:<model> --assistant perplexity:low
 ```
 
-Asks each question with web search on, then checks whether the brand is mentioned and the site cited, compared with competitors. Needs `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `PERPLEXITY_API_KEY`; each answer is billed by the provider. Answers vary: follow trends rather than single results.
+Asks each question with web search on, then checks whether the brand is mentioned and the site cited, compared with competitors. Needs `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `PERPLEXITY_API_KEY`; each answer is billed by the provider. A question that fails, or whose answer is refused or cut short, is left out of the figures: the exit code is then 2. Answers vary: follow trends rather than single results.
 
 ## Paid data (optional)
 
