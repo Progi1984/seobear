@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Finding, PageChanges, Report, RuleMeta, Severity } from '../core/types';
+import type { Finding, PageChanges, Report, RuleMeta, Severity, Table } from '../core/types';
 import { paint, stripControl as safe, type Color } from '../utils/output';
 import { bareHost } from '../utils/target';
 
@@ -43,9 +43,23 @@ function group(findings: Finding[]) {
   return [...groups.values()];
 }
 
+const MAX_CELL = 80;
+
+function renderTable({ columns, rows }: Table): string[] {
+  const cells = rows.map((row) => row.map((cell) => {
+    const text = safe(String(cell));
+    return text.length > MAX_CELL ? `${text.slice(0, MAX_CELL - 1)}…` : text;
+  }));
+  const widths = columns.map((c, i) => Math.max(c.length, ...cells.map((row) => row[i].length)));
+  const numeric = columns.map((_, i) => rows.length > 0 && rows.every((row) => typeof row[i] === 'number'));
+  const line = (row: string[]) => row.map((cell, i) => (numeric[i] ? cell.padStart(widths[i]) : cell.padEnd(widths[i]))).join('  ').trimEnd();
+  return [paint('bold', line(columns)), ...cells.map(line)];
+}
+
 function renderConsole(report: Report): string {
   const colors: Record<Severity, Color> = { error: 'red', warning: 'yellow', info: 'cyan' };
   const lines = [paint('bold', safe(`seobear ${report.command} - ${report.target}`)), ''];
+  if (report.table?.rows.length) lines.push(...renderTable(report.table), '');
   for (const findings of group(report.findings)) {
     const { severity, rule } = findings[0];
     const count = findings.length > 1 ? ` (${findings.length})` : '';
@@ -141,9 +155,19 @@ function renderMarkdown(report: Report): string {
       const pages = new Set(findings.map((x) => x.url)).size;
       lines.push(`| ${f.severity} | \`${f.rule}\` | ${pages} | ${md(f.message)} (${md(f.url)}) |`);
     }
+    lines.push('');
   }
-  for (const { title, lines: list } of changes(report)) lines.push('', `### ${title}`, '', ...list.map((line) => `- ${md(line)}`));
+  if (report.table) {
+    const row = (cells: (string | number)[]) => `| ${cells.map((c) => md(String(c))).join(' | ')} |`;
+    lines.push(row(report.table.columns), `|${'---|'.repeat(report.table.columns.length)}`, ...report.table.rows.map(row));
+  }
+  for (const { title, lines: list } of changes(report)) lines.push(`### ${title}`, '', ...list.map((line) => `- ${md(line)}`), '');
   return lines.join('\n') + '\n';
+}
+
+function htmlTable({ columns, rows }: Table): string {
+  const row = (tag: string, cells: (string | number)[]) => `<tr>${cells.map((c) => `<${tag}>${xml(String(c))}</${tag}>`).join('')}</tr>`;
+  return `<div class="scroll"><table>${row('th', columns)}${rows.map((r) => row('td', r)).join('')}</table></div>`;
 }
 
 function renderHtml(report: Report): string {
@@ -168,7 +192,8 @@ td:first-child{width:40%}ul{margin:.3rem 0;padding-left:1.2rem}small{opacity:.7}
 </style></head><body>
 <h1>SEO audit</h1><p>${xml(report.target)}<br><small>${xml(report.generatedAt)}, seobear ${xml(report.version)}</small></p>
 <p><strong>${totals(report)}</strong></p><ul>${stats(report).map((s) => `<li>${xml(s)}</li>`).join('')}</ul>
-${sections.join('\n') || '<p>No problem found.</p>'}
+${sections.join('\n') || (report.table ? '' : '<p>No problem found.</p>')}
+${report.table ? htmlTable(report.table) : ''}
 ${changes(report).map(({ title, lines }) => `<h2>${title}</h2><ul>${lines.map((line) => `<li>${xml(line)}</li>`).join('')}</ul>`).join('\n')}
 </body></html>
 `;
@@ -182,6 +207,11 @@ export function csvCell(value: string | number): string {
 }
 
 function renderCsv(report: Report): string {
+  // The data is what matters for the commands that have some.
+  if (report.table) {
+    const cells = [report.table.columns, ...report.table.rows].map((r) => r.map((v) => csvCell(typeof v === 'string' ? safe(v) : v)));
+    return cells.map((r) => r.join(',')).join('\n') + '\n';
+  }
   const rows = report.findings.map((f) => [f.severity, f.category, f.rule, f.url, f.message, f.details ?? []].map((v) => [v].flat().map(safe).join('\n')));
   return [['severity', 'category', 'rule', 'url', 'message', 'details'], ...rows].map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
 }
