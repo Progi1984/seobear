@@ -25,6 +25,12 @@ export function nonNegativeInt(value: string): number {
   return n;
 }
 
+export function percentage(value: string): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > 100) throw new InvalidArgumentError('expected a whole number from 0 to 100.');
+  return n;
+}
+
 export const collect = (value: string, previous: string[] = []) => [...previous, value];
 
 export interface NetworkOptions {
@@ -137,6 +143,13 @@ export function createClient(
   const headers = requestHeaders(options, config);
   if (options.insecure) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
   return new HttpClient({ timeoutMs: options.timeout, userAgent: options.userAgent, headers, headersFor: scope });
+}
+
+/** A single host receives credentials: better stop than audit the login page of the others. */
+export function checkSingleHost(urls: URL[], options: NetworkOptions, config: Config): void {
+  if (new Set(urls.map((url) => url.host)).size > 1 && Object.keys(requestHeaders(options, config)).length) {
+    throw new UsageError('--auth, --header and the headers of the configuration need all URLs to be on the same host');
+  }
 }
 
 export interface RenderFlag {

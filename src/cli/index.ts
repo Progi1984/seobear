@@ -9,14 +9,15 @@ import type { Config } from '../core/config';
 import { ALL_RULES } from '../core/registry';
 import type { Report } from '../core/types';
 import { EXIT_ERROR, EXIT_FAILED, EXIT_OK } from '../utils/exitCodes';
-import { err, ko, ok } from '../utils/output';
-import { credentialScope, parseTarget, UsageError } from '../utils/target';
+import { err, ko, ok, warn } from '../utils/output';
+import { credentialScope, parseTarget } from '../utils/target';
 import { VERSION } from '../utils/version';
 import {
+  checkSingleHost,
   crawlOptions,
   crawlProgress,
   createClient,
-  nonNegativeInt,
+  percentage,
   positiveInt,
   publish,
   readConfig,
@@ -41,6 +42,7 @@ function doctorClient(domain: string, options: NetworkOptions) {
 
 interface LighthouseFlags {
   runs: number;
+  timeout: number;
   desktop?: boolean;
   minPerformance?: number;
   minAccessibility?: number;
@@ -93,9 +95,7 @@ export function buildProgram(): Command {
     validateReportOptions(options);
     const config = readConfig(options);
     const urls = inputs.map((input) => parseTarget(input));
-    if (new Set(urls.map((url) => url.host)).size > 1 && (options.auth || options.header)) {
-      throw new UsageError('--auth and --header need all URLs to be on the same host');
-    }
+    checkSingleHost(urls, options, config);
     const { report, failures } = await withLoader(options, urls[0], config, (_, loadPage) => audit(urls, config, loadPage));
     publishAudit(report, failures, options, config);
   });
@@ -124,11 +124,12 @@ export function buildProgram(): Command {
       .command('lighthouse <urls...>')
       .description('Measure pages with Lighthouse (needs Lighthouse and Chrome)')
       .option('--runs <n>', 'runs per page, the median one is kept', positiveInt, 3)
+      .option('--timeout <ms>', 'time allowed for each run', positiveInt, 180_000)
       .option('--desktop', 'emulate a desktop instead of a phone')
-      .option('--min-performance <score>', 'fail below this score', nonNegativeInt)
-      .option('--min-accessibility <score>', 'fail below this score', nonNegativeInt)
-      .option('--min-best-practices <score>', 'fail below this score', nonNegativeInt)
-      .option('--min-seo <score>', 'fail below this score', nonNegativeInt),
+      .option('--min-performance <score>', 'fail below this score, from 0 to 100', percentage)
+      .option('--min-accessibility <score>', 'fail below this score, from 0 to 100', percentage)
+      .option('--min-best-practices <score>', 'fail below this score, from 0 to 100', percentage)
+      .option('--min-seo <score>', 'fail below this score, from 0 to 100', percentage),
   ).action(async (inputs: string[], options: ReportOptions & LighthouseFlags) => {
     validateReportOptions(options);
     const config = readConfig(options);
@@ -139,7 +140,12 @@ export function buildProgram(): Command {
       seo: options.minSeo,
     };
     const urls = inputs.map((input) => parseTarget(input));
-    publish(await lighthouse(urls, { runs: options.runs, desktop: options.desktop ?? false, minimum }, config), options, config);
+    if (process.env.SEOBEAR_AUTH || Object.keys(config.headers).length) {
+      warn('Lighthouse does not receive SEOBEAR_AUTH nor the headers of the configuration: it would send them to third parties');
+    }
+    const settings = { runs: options.runs, timeoutMs: options.timeout, desktop: options.desktop ?? false, minimum };
+    const { report, failures } = await lighthouse(urls, settings, config);
+    publishAudit(report, failures, options, config);
   });
 
   withReportOptions(

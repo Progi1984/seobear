@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { medianRun } from '../../src/browser/lighthouse';
 import { runCli } from '../helpers/cli';
 
 test.skip(process.platform === 'win32', 'uses a shell script');
@@ -41,4 +42,71 @@ test('explains a crash with exit code 2', async () => {
   const { code, stderr } = await runCli(['lighthouse', 'https://example.com', '--runs', '1'], { cwd });
   expect(code).toBe(2);
   expect(stderr).toContain('Unable to connect to Chrome');
+});
+
+const page = (changes: object = {}) => ({ categories: { performance: { score: 0.9, auditRefs: [] } }, audits: {}, ...changes });
+const measure = async (script: string, ...args: string[]) => {
+  const { code, stdout, stderr } = await runCli(['lighthouse', ...args, '--format', 'json'], { cwd: project(script) });
+  return { code, stderr, report: stdout ? JSON.parse(stdout) : undefined };
+};
+const print = (value: unknown) => `process.stdout.write(${JSON.stringify(JSON.stringify(value))})`;
+
+test('a page that cannot be measured does not lose the others', async () => {
+  const { code, stderr, report } = await measure(
+    `if (process.argv[2].includes('bad')) { console.error('No answer'); process.exit(1); } ${print(page())}`,
+    'https://a.com/', 'https://a.com/bad', '--runs', '1',
+  );
+  expect(code).toBe(2);
+  expect(stderr).toContain('Lighthouse failed on https://a.com/bad (exit code 1): No answer');
+  expect(report.data.pages.map((p: { url: string }) => p.url)).toEqual(['https://a.com/']);
+});
+
+test('a score that was not computed is not a zero', async () => {
+  const unknown = print(page({ categories: { performance: { score: null, auditRefs: [] } } }));
+  const { code, stderr, report } = await measure(unknown, 'https://a.com/', '--runs', '1', '--min-performance', '50');
+  expect(code).toBe(2);
+  expect(stderr).toContain('could not compute the performance score');
+  expect(report.findings).toEqual([]);
+  expect(report.stats['https://a.com/']).toContain('performance not computed');
+  expect((await measure(unknown, 'https://a.com/', '--runs', '1')).code).toBe(0);
+  const [none, low, high] = [null, 0.2, 0.8].map((score) => ({ categories: { performance: { score, auditRefs: [] } }, audits: {} }));
+  expect(medianRun([none, high, none, low, high])).toBe(high);
+});
+
+test('stops a run that never ends', async () => {
+  const { code, stderr } = await measure('setInterval(() => {}, 1000)', 'https://a.com/', '--timeout', '700');
+  expect(code).toBe(2);
+  expect(stderr).toContain('No result after 700 ms');
+});
+
+test('reads accents cut between two chunks, and says when another page was measured', async () => {
+  const value = page({ finalDisplayedUrl: 'https://www.a.com/login', categories: { performance: { score: 0.5, auditRefs: [{ id: 'x' }] } }, audits: { x: { title: 'Réduire', score: 0 } } });
+  const script = `const b = Buffer.from(${JSON.stringify(JSON.stringify(value))}); const cut = b.indexOf(0xc3) + 1;
+    process.stdout.write(b.subarray(0, cut)); setTimeout(() => process.stdout.write(b.subarray(cut)), 100);`;
+  const { report } = await measure(script, 'https://a.com/', '--runs', '1');
+  expect(report.findings).toMatchObject([
+    { rule: 'lighthouse-redirect', message: 'Lighthouse measured another page: https://www.a.com/login' },
+    { rule: 'lighthouse-audit', details: ['performance: Réduire'] },
+  ]);
+  const same = await measure(print(page({ finalDisplayedUrl: 'https://www.a.com/' })), 'http://a.com', '--runs', '1');
+  expect(same.report.findings).toEqual([]);
+});
+
+test('runs the script of Lighthouse without a shell', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'seobear-'));
+  const cli = join(cwd, 'node_modules', 'lighthouse', 'cli');
+  mkdirSync(cli, { recursive: true });
+  writeFileSync(join(cli, 'index.js'), `${print(page())}; console.error(JSON.stringify(process.argv.slice(2))); require('fs').writeFileSync('args.json', JSON.stringify(process.argv.slice(2)));`);
+  const url = 'https://a.com/?a=1&b=$(id)|x';
+  expect((await runCli(['lighthouse', url, '--runs', '1'], { cwd })).code).toBe(0);
+  expect(JSON.parse(readFileSync(join(cwd, 'args.json'), 'utf8'))[0]).toBe(new URL(url).href);
+});
+
+test('refuses impossible scores and warns about credentials', async () => {
+  const wrong = await measure(print(page()), 'https://a.com/', '--min-seo', '101');
+  expect(wrong.code).toBe(2);
+  expect(wrong.stderr).toContain('from 0 to 100');
+  const { stderr } = await runCli(['lighthouse', 'https://a.com/', '--runs', '1'], { cwd: project(print(page())), env: { SEOBEAR_AUTH: 'user:secret' } });
+  expect(stderr).toContain('does not receive SEOBEAR_AUTH');
+  expect(stderr).not.toContain('secret');
 });

@@ -84,6 +84,7 @@ test('only counts as fixed what was checked again', () => {
   expect(after([page('/'), page('/a', 503)], false)).toMatchObject({ fixed: 2, unread: 1 });
   expect(after([page('/a')], false, 'audit')).toMatchObject({ fixed: 1, unread: 2 });
   expect(after([], true)).toMatchObject({ fixed: 0, unread: 3 });
+  expect(after([page('/a')], false, 'lighthouse')).toMatchObject({ fixed: 1, unread: 2 });
   // Commands without pages.
   expect(compare(report([finding('r', 'keyword')], [], { data: {} }), report([], [], { data: {} }))).toMatchObject({ fixed: 1 });
 });

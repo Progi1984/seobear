@@ -2,6 +2,7 @@ import { matchesPattern } from '../core/config';
 import { HttpError, type HttpClient } from '../http/client';
 import { parsePage, type Page } from '../page/parse';
 import { forEachLimit, pacer } from './pool';
+import { bareHost } from '../utils/target';
 import { crawlDelay, isAllowed, parseRobots, type Robots } from './robots';
 import { readSitemaps, type SitemapResult } from './sitemap';
 
@@ -75,8 +76,12 @@ export interface Site {
   truncated: boolean;
 }
 
-/** `follow` tells which redirects may be followed. */
-export type PageLoader = (url: string, follow?: (url: string) => boolean) => Promise<Page>;
+/** `follow` tells which redirects may be followed, `mayLoad` which files a browser may load for the page. */
+export type PageLoader = (
+  url: string,
+  follow?: (url: string) => boolean,
+  mayLoad?: (url: string) => boolean | Promise<boolean>,
+) => Promise<Page>;
 
 export interface CrawlDependencies {
   client: HttpClient;
@@ -120,30 +125,46 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
   const { client, onProgress } = dependencies;
   const loadPage = dependencies.loadPage ?? (async (url, follow) => parsePage(await client.request(url, { follow })));
 
-  // The first page decides which host is crawled (example.com may redirect to www.example.com).
-  const first = await loadPage(start);
-  const { origin, host } = new URL(first.url);
-  const isInternal = (url: string) => new URL(url).host === host;
-
-  const optional = async (path: string) => {
+  const optional = async (url: string) => {
     try {
-      return await client.request(origin + path);
+      return await client.request(url);
     } catch (error) {
       if (error instanceof HttpError) return undefined;
       throw error;
     }
   };
-  const [robotsFile, llms, missing] = await Promise.all([
-    optional('/robots.txt'),
-    optional('/llms.txt'),
-    optional('/seobear-this-page-does-not-exist'),
+  const robotsFiles = new Map<string, Promise<{ status?: number; robots: Robots }>>();
+  const readRobots = (site: string) => {
+    const known = robotsFiles.get(site);
+    if (known) return known;
+    const reading = optional(`${site}/robots.txt`).then((file) =>
+      ({ status: file?.status, robots: parseRobots(file?.status === 200 ? file.body.toString('utf8') : '') }));
+    robotsFiles.set(site, reading);
+    return reading;
+  };
+  /** Files that a browser may load for a page. The first page needs this before its host is known. */
+  let siteHost = bareHost(new URL(start).host);
+  const mayLoad = async (url: string) => {
+    const target = new URL(url);
+    if (options.ignoreRobots || bareHost(target.host) !== siteHost) return true;
+    return isAllowed((await readRobots(target.origin)).robots, ROBOTS_AGENT, url);
+  };
+
+  // The first page decides which host is crawled (example.com may redirect to www.example.com).
+  const first = await loadPage(start, undefined, mayLoad);
+  const { origin, host } = new URL(first.url);
+  siteHost = bareHost(host);
+  const isInternal = (url: string) => new URL(url).host === host;
+
+  const [{ status: robotsStatus, robots }, llms, missing] = await Promise.all([
+    readRobots(origin),
+    optional(`${origin}/llms.txt`),
+    optional(`${origin}/seobear-this-page-does-not-exist`),
   ]);
-  const robotsStatus = robotsFile?.status;
   if (!options.ignoreRobots && (robotsStatus === undefined || robotsStatus === 429 || robotsStatus >= 500)) {
     const problem = robotsStatus ? `answers ${robotsStatus}` : 'is unreachable';
     throw new Error(`${origin}/robots.txt ${problem}: robots must not crawl the site meanwhile (--ignore-robots to do it on your own site)`);
   }
-  const robots = parseRobots(robotsFile?.status === 200 ? robotsFile.body.toString('utf8') : '');
 
   const site: Site = {
     startUrl: first.url,
@@ -226,7 +247,7 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
       await forEachLimit(level, options.concurrency, async (url) => {
         try {
           await pace();
-          const page = await loadPage(url, follow);
+          const page = await loadPage(url, follow, mayLoad);
           if (record(url, page, depth) && hasLinks(page)) for (const link of page.links) found.add(link.url);
         } catch (error) {
           site.visits.set(url, { finalUrl: url, error: message(error), redirected: false });
