@@ -18,7 +18,7 @@ const answer = (...result: unknown[]) => ({ status_code: 20000, status_message: 
 test('rank keeps a history and reports losses', async () => {
   const history = join(mkdtempSync(join(tmpdir(), 'seobear-')), 'ranks.jsonl');
   const run = (positions: Record<string, number>, series = 's') =>
-    trackRanks(async () => new Map(Object.entries(positions).map(([k, position]): [string, Position] => [k, { position, url: `https://a.com/${k}` }])),
+    trackRanks(async () => ({ found: new Map(Object.entries(positions).map(([k, position]): [string, Position] => [k, { position, url: `https://a.com/${k}` }])) }),
       ['Stable', 'falling', 'lost', 'stable'], { site: 'a.com', series, history, drop: 3 }, config);
 
   expect((await run({ stable: 2, falling: 4, lost: 8 })).findings).toEqual([]);
@@ -36,14 +36,14 @@ test('Search Console ranks use the page with most impressions', async () => {
   const row = (keys: string[], impressions: number, position: number) => ({ keys, impressions, position, clicks: 0, ctr: 0 });
   const { fetchImpl } = fakeApi(() => ({ rows: [row(['seo', '/a'], 10, 2), row(['seo', '/b'], 90, 7.26), row(['other', '/c'], 9, 1)] }));
   const ranks = await withEnv({ GSC_ACCESS_TOKEN: 't' }, () => searchConsoleRanks(new SearchConsole({ fetchImpl }), 'a.com')(['seo']));
-  expect([...ranks]).toMatchObject([['seo', { position: 7.3, url: '/b' }]]);
+  expect([...ranks.found]).toMatchObject([['seo', { position: 7.3, url: '/b' }]]);
 });
 
 test('live ranks match the domain and its subdomains only', async () => {
   const item = (domain: string, rank_group: number, type = 'organic') => ({ type, domain, rank_group, url: `https://${domain}/`, title: '' });
   const { calls, fetchImpl } = fakeApi(() => answer({ items: [item('a.com', 1, 'paid'), item('nota.com', 1), item('www.a.com', 2)] }));
   const ranks = await serpRanks(await paid(fetchImpl), 'https://a.com', market, 20)(['seo']);
-  expect(ranks.get('seo')).toEqual({ position: 2, url: 'https://www.a.com/' });
+  expect(ranks.found.get('seo')).toEqual({ position: 2, url: 'https://www.a.com/' });
   expect(calls[0].body).toEqual([{ keyword: 'seo', location_name: 'France', language_code: 'fr', depth: 20 }]);
 });
 
@@ -69,6 +69,9 @@ test('brands are searched as whole words', () => {
   expect(mentions('Try ACME, it works', 'Acme')).toBe(true);
   expect(mentions('acmeology', 'Acme')).toBe(false);
   expect(mentions('Use C++ today', 'C++')).toBe(true);
+  expect(mentions('J’aime L’Oréal', "L'Oréal")).toBe(true);
+  expect(mentions('La Citroën C3'.normalize('NFD'), 'Citroën')).toBe(true);
+  expect(mentions('Le\u00a0Monde et Coca\u2011Cola', 'Le Monde') && mentions('Coca\u2011Cola', 'Coca-Cola')).toBe(true);
 });
 
 test('AI visibility reads each provider and compares with competitors', async () => {
@@ -81,7 +84,7 @@ test('AI visibility reads each provider and compares with competitors', async ()
           ? { stop_reason: 'pause_turn', content: [{ type: 'server_tool_use' }] }
           : { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Rival wins', citations: [{ url: 'https://rival.com' }] }] };
       default:
-        return { output: [{ type: 'search_results', results: [{ url: 'https://other.com' }] }, { type: 'message', content: [{ type: 'output_text', text: 'Acme[1]' }] }] };
+        return { output: [{ type: 'search_results', results: [{ id: 1, url: 'https://other.com' }, { id: 2, url: 'https://acme.com' }] }, { type: 'message', content: [{ type: 'output_text', text: 'Acme[1]' }] }] };
     }
   });
   const report = await withEnv({ OPENAI_API_KEY: 'k', ANTHROPIC_API_KEY: 'k', PERPLEXITY_API_KEY: 'k' }, () =>

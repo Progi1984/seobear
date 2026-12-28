@@ -1,6 +1,6 @@
-import { Option, type Command } from 'commander';
+import { InvalidArgumentError, Option, type Command } from 'commander';
 import { aiVisibility, createAssistant } from '../api/aiVisibility';
-import { contentMentions, DataForSeo, keywordMetrics, organicCompetitors, organicKeywords, paidBacklinks } from '../api/dataForSeo';
+import { contentMentions, DataForSeo, keywordMetrics, MAX_DEPTH, organicCompetitors, organicKeywords, paidBacklinks } from '../api/dataForSeo';
 import { SearchConsole } from '../api/searchConsole';
 import { searchConsoleRanks, serpRanks, trackRanks } from '../commands/rank';
 import { UsageError } from '../utils/target';
@@ -14,6 +14,12 @@ interface MarketFlags {
 const withMarketOptions = (command: Command) =>
   command.option('--location <name>', 'country or city, as named by DataForSEO', 'United States').option('--lang <code>', 'language', 'en');
 
+function depth(value: string): number {
+  const results = positiveInt(value);
+  if (results > MAX_DEPTH) throw new InvalidArgumentError(`DataForSEO reads ${MAX_DEPTH} results at most.`);
+  return results;
+}
+
 export function registerTrackingCommands(program: Command): void {
   withReportOptions(
     withMarketOptions(
@@ -24,18 +30,22 @@ export function registerTrackingCommands(program: Command): void {
         .option('--file <file>', 'keywords, one per line')
         .option('--history <file>', 'JSON Lines file where positions are kept between runs')
         .option('--drop <n>', 'report keywords that lose this many positions', positiveInt, 3)
-        .option('--depth <n>', 'results to read with dataforseo', positiveInt, 50),
+        .option('--depth <n>', 'results to read with dataforseo, each page of 10 is billed', depth, 50),
     ),
-  ).action((site: string, keywords: string[], o: ReportOptions & MarketFlags & { source: string; file?: string; history?: string; drop: number; depth: number }) =>
+  ).action((site: string, keywords: string[], o: ReportOptions & MarketFlags & { source: string; file?: string; history?: string; drop: number; depth: number }, command: Command) =>
     runReport(o, async (config) => {
       const all = [...keywords, ...(o.file ? readList(o.file) : [])];
       const options = { site, history: o.history, drop: o.drop };
       if (o.source === 'gsc') {
+        const ignored = ['location', 'lang', 'depth'].filter((name) => command.getOptionValueSource(name) === 'cli');
+        if (ignored.length) {
+          throw new UsageError(`${ignored.map((name) => `--${name}`).join(', ')}: only with --source dataforseo. Search Console gives an average of all countries and languages`);
+        }
         return trackRanks(searchConsoleRanks(new SearchConsole(), site), all, { ...options, series: `gsc ${site}` }, config);
       }
       const api = new DataForSeo();
       const series = `dataforseo ${site} ${o.location} ${o.lang}`;
-      return trackRanks(serpRanks(api, site, o, o.depth), all, { ...options, series }, config, () => ({ Cost: api.costText() }));
+      return trackRanks(serpRanks(api, site, o, o.depth), all, { ...options, series, depth: o.depth }, config, () => ({ Cost: api.costText() }));
     }));
 
   withReportOptions(
