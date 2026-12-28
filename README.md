@@ -170,6 +170,90 @@ seobear crawl https://preview.example.com --baseline baseline.json
 - The JSON report of a run with `--baseline` keeps the known problems: it can be the next baseline.
 - A problem only counts as fixed when its page was read again.
 
+## In a CI
+
+### GitHub Actions
+
+```yaml
+on: [push]
+permissions:
+  contents: read
+  security-events: write                   # only to send the SARIF file
+jobs:
+  seo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7          # for seobear.config.json and the baseline
+      - uses: Progi1984/seobear@main
+        with:
+          url: https://preview.example.com
+          args: |
+            --baseline seo-baseline.json
+            --report sarif=seo.sarif
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always() && hashFiles('seo.sarif') != ''
+        with:
+          sarif_file: seo.sarif
+```
+
+- The report, or the reason why there is none, is added to the job summary.
+- `args` takes one option per line, without quotes.
+- Pass credentials with `env:` on the step, from repository secrets.
+- `@main` follows every change of seobear. Replace it with the full hash of a commit to choose when to update.
+- For `--render`, add `CHROME_PATH: /usr/bin/google-chrome` to the `env:` of the step: the Ubuntu runners of GitHub have Chrome. `lighthouse` needs a local install.
+
+### Docker
+
+```sh
+docker build -t seobear https://github.com/Progi1984/seobear.git
+docker run --rm seobear crawl https://example.com --format junit > seo.xml
+```
+
+To read a configuration or a baseline, and to write files, mount the current directory and run as yourself:
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" seobear crawl https://example.com --baseline baseline.json --report html=seo.html
+```
+
+Add `--cache-dir .cache` to `backlinks` and `authority`, to keep their results in that directory. The image has no browser: `--render` and `lighthouse` need a local install.
+
+### GitLab
+
+Build the image and push it to your registry, then:
+
+```yaml
+seo:
+  image:
+    name: registry.example.com/seobear
+    entrypoint: ['']
+  script:
+    - seobear crawl https://preview.example.com --report junit=seo.xml
+  artifacts:
+    when: always
+    reports:
+      junit: seo.xml
+```
+
+Jenkins and others also read the `junit` format.
+
+## Compared with Ahrefs
+
+| Ahrefs | seobear | Account |
+|---|---|---|
+| Site Audit | `crawl`, `audit`, `lighthouse` | None |
+| Site Audit, changes between crawls | `--baseline`, `diff` | None |
+| Bot Analytics | `logs` | None |
+| Referring domains, Link Intersect | `backlinks`, `backlinks --compare` | None, domains only |
+| Domain Rating | `authority` | None, another scale |
+| Keyword ideas | `keywords` | None, without volume |
+| Content Gap | `content-gap` | None, topics instead of rankings |
+| Your keywords, traffic and backlinks | `gsc:*`, `bing:*`, `crux` | Free |
+| Rank Tracker | `rank` | Free, or paid for live results |
+| Volume, difficulty, any site's traffic and backlinks, competitors | `paid:*` | Paid per request |
+| Content Explorer | `paid:mentions` | Paid per request |
+| Brand Radar | `ai:visibility` | Paid per request |
+| Web Analytics, Social Media Manager, GBP Monitor, Content Kit | Not covered | |
+
 ## Configuration
 
 `seobear.config.json` in the current directory, or `--config <file>`:
