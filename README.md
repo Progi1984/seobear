@@ -19,6 +19,7 @@ node dist/index.js --help
 | `doctor:www <domain>` | www and non-www must end on a single host (`--prefer www\|apex\|any`) |
 | `audit <urls...>` | Audits pages: indexing, content, links, images, structured data, hreflang, performance, security |
 | `crawl <url>` | Crawls a site and audits every page, plus broken links, redirects, orphans, duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
+| `lighthouse <urls...>` | Runs Lighthouse and fails below `--min-performance`, `--min-seo`... |
 | `diff <before.json> <after.json>` | Compares two JSON reports: new and fixed problems, pages added or removed, changed titles, canonicals... |
 | `rules` | Lists every rule (`--json` for tools) |
 
@@ -35,6 +36,17 @@ seobear crawl https://example.com --max-pages 2000 --exclude '*/search*'
 - External links and images, scripts and stylesheets are checked; disable with `--no-external` and `--no-resources`.
 - The JSON report lists every page with its depth, incoming links and internal PageRank.
 - The health score is the share of internal URLs without error.
+
+### JavaScript sites
+
+`audit --render` and `crawl --render` read pages after running their JavaScript in Chromium, and report content that is missing from the server HTML. Playwright and Lighthouse are optional:
+
+```sh
+npm install playwright && npx playwright install chromium   # --render
+npm install lighthouse                                      # seobear lighthouse
+```
+
+Set `CHROME_PATH` to use an existing browser. `lighthouse` does not support `--auth` and `--header`: Lighthouse would send them to third parties.
 
 ## Reports
 

@@ -55,6 +55,8 @@ export interface Page {
   text: string;
   wordCount: number;
   contentHash: string;
+  /** Words before JavaScript ran, when the page was rendered in a browser. */
+  rawWordCount?: number;
 }
 
 const clean = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();

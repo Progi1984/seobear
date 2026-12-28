@@ -1,12 +1,14 @@
 import { closeSync, existsSync, openSync, unlinkSync, writeFileSync } from 'node:fs';
 import { InvalidArgumentError, Option, type Command } from 'commander';
+import { Renderer } from '../browser/renderer';
 import { applyBaseline, readBaseline } from '../core/baseline';
 import { loadConfig, type Config } from '../core/config';
 import { ALL_RULES, RULE_IDS } from '../core/registry';
 import { shouldFail } from '../core/report';
 import type { FailOn, Report } from '../core/types';
-import { DEFAULT_CRAWL_OPTIONS, type CrawlOptions } from '../crawl/crawler';
+import { DEFAULT_CRAWL_OPTIONS, type CrawlOptions, type PageLoader } from '../crawl/crawler';
 import { HttpClient } from '../http/client';
+import { parsePage } from '../page/parse';
 import { FORMATS, render, type Format } from '../report/render';
 import { EXIT_FAILED } from '../utils/exitCodes';
 import { credentialScope, UsageError } from '../utils/target';
@@ -113,13 +115,7 @@ export function readConfig(options: Pick<ReportOptions, 'config' | 'failOn'>): C
   return { ...config, failOn: options.failOn ?? config.failOn };
 }
 
-/** HTTP client for the audited site: `target` limits where credentials are sent. */
-export function createClient(
-  options: NetworkOptions,
-  target: URL,
-  config?: Config,
-  scope = credentialScope(target),
-): HttpClient {
+function requestHeaders(options: NetworkOptions, config?: Config): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(config?.headers ?? {})) headers[name.toLowerCase()] = value;
   for (const header of options.header ?? []) {
@@ -128,8 +124,49 @@ export function createClient(
     headers[header.slice(0, separator).trim().toLowerCase()] = header.slice(separator + 1).trim();
   }
   if (options.auth) headers.authorization = `Basic ${Buffer.from(options.auth).toString('base64')}`;
+  return headers;
+}
+
+/** HTTP client for the audited site: `target` limits where credentials are sent. */
+export function createClient(
+  options: NetworkOptions,
+  target: URL,
+  config?: Config,
+  scope = credentialScope(target),
+): HttpClient {
+  const headers = requestHeaders(options, config);
   if (options.insecure) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
   return new HttpClient({ timeoutMs: options.timeout, userAgent: options.userAgent, headers, headersFor: scope });
+}
+
+export interface RenderFlag {
+  render?: boolean;
+}
+
+export const withRenderOption = (command: Command) =>
+  command.option('--render', 'run JavaScript in Chromium before reading pages (needs Playwright)');
+
+/** Runs a task with the loader matching the options, and closes the browser afterwards. */
+export async function withLoader<T>(
+  options: NetworkOptions & RenderFlag,
+  target: URL,
+  config: Config,
+  task: (client: HttpClient, loadPage: PageLoader) => Promise<T>,
+): Promise<T> {
+  const client = createClient(options, target, config);
+  if (!options.render) return task(client, async (url, follow) => parsePage(await client.request(url, { follow })));
+  const renderer = await Renderer.create(client, {
+    timeoutMs: options.timeout,
+    userAgent: options.userAgent,
+    headers: requestHeaders(options, config),
+    headersFor: credentialScope(target),
+    insecure: options.insecure,
+  });
+  try {
+    return await task(client, renderer.load);
+  } finally {
+    await renderer.close();
+  }
 }
 
 function parseReports(values: string[] = []): { format: Format; file: string }[] {

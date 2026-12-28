@@ -188,6 +188,20 @@ export const PAGE_RULES: PageRule[] = [
     description: 'The page has little text',
     check: (p, t) => (p.wordCount < t.minWords ? `${p.wordCount} words (expected at least ${t.minWords})` : undefined),
   },
+  {
+    id: 'js-content', severity: 'warning', category: 'content',
+    description: 'The main content should not depend on JavaScript',
+    check: (p) => {
+      if (p.rawWordCount !== undefined) {
+        return p.wordCount >= 50 && p.rawWordCount < p.wordCount / 2
+          ? `Only ${p.rawWordCount} of ${p.wordCount} words are in the HTML sent by the server`
+          : undefined;
+      }
+      return p.wordCount < 20 && p.resources.some((r) => /\.m?js(\?|$)/.test(r))
+        ? 'The page is almost empty without JavaScript, audit it with --render'
+        : undefined;
+    },
+  },
 
   // Internationalisation
   {
