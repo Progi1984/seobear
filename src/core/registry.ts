@@ -4,9 +4,11 @@ import { DECAY_RULES } from '../api/contentDecay';
 import { CRUX_RULES } from '../api/crux';
 import { GSC_RULES } from '../api/searchConsole';
 import { LIGHTHOUSE_RULES } from '../browser/lighthouse';
+import { CITABILITY_SCORE_RULES } from '../commands/citability';
 import { LOG_RULES } from '../commands/logs';
 import { RANK_RULES } from '../commands/rank';
 import { SITE_RULES } from '../crawl/rules';
+import { CITABILITY_RULES } from '../page/citability';
 import { PAGE_RULES, UNREACHABLE } from '../page/rules';
 import type { RuleMeta } from './types';
 
@@ -22,5 +24,7 @@ export const ALL_RULES: RuleMeta[] = [
   ...LOG_RULES,
   ...RANK_RULES,
   ...AI_RULES,
+  ...CITABILITY_RULES,
+  ...CITABILITY_SCORE_RULES,
 ];
 export const RULE_IDS: ReadonlySet<string> = new Set(ALL_RULES.map((r) => r.id));

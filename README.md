@@ -22,6 +22,7 @@ node dist/index.js --help
 | `plan <url>` | What to fix first: problems of the crawl, weighted by traffic (`--gsc`) and effort |
 | `links <url>` | Internal links to add, with their text: pages that mention the topic of another one without linking to it |
 | `schema <urls...>` | JSON-LD to add to pages, built from their own content, with the list of what is missing |
+| `citability <urls...>` | How easy pages are to quote for AI assistants (`--site` for the whole site, `--min-score` for CI). Editorial hints: engines do not publish their criteria |
 | `lighthouse <urls...>` | Runs Lighthouse, lists every script with its weight and CPU time, and fails below `--min-performance`, `--min-seo`... or above `--max-js` |
 | `diff <before.json> <after.json>` | Compares two JSON reports: new and fixed problems, pages added or removed, changed titles, canonicals... |
 | `rules` | Lists every rule (`--json` for tools) |
@@ -67,6 +68,14 @@ seobear plan https://example.com --crawl crawl.json --gsc example.com --crux
 `audit` and `crawl` check the JSON-LD of each page, nested items included: properties that Google requires for its rich results, and the format of dates, prices, ratings and URLs.
 
 `schema` writes the JSON-LD that a page lacks: product, article, breadcrumb, organization. It only uses what the page says: a missing or unusable value is listed, never guessed. Read the result again before you paste it. Nothing is proposed for pages in noindex or with another canonical, nor before an invalid block is repaired.
+
+### Citability
+
+`citability` gives each page a score: the share of the relevant checks that pass. The table says how many counted, as a short page is judged on fewer of them; `--format json` lists the result of each one.
+
+- Pages under 150 words of text are not scored. With `--min-score`, the command fails with code 2 when no page could be scored.
+- Question headings and vague openings are judged in English and French only. In other languages, only a question mark counts.
+- These are editorial hints, not rules published by the engines.
 
 ### JavaScript sites
 
