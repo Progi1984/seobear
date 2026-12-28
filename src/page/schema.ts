@@ -43,7 +43,7 @@ const SUBTYPES: Record<string, string> = Object.fromEntries(Object.entries({
     MovieRentalStore MusicStore OfficeEquipmentStore OutletStore PawnShop PetStore ShoeStore SportingGoodsStore TireShop ToyStore WholesaleStore
     TelevisionStation TouristInformationCenter TravelAgency VeterinaryCare`,
 }).flatMap(([parent, names]) => names.split(/\s+/).map((name) => [name, parent])));
-const generalType = (type: string) => (Object.hasOwn(SUBTYPES, type) ? SUBTYPES[type] : type);
+export const generalType = (type: string) => (Object.hasOwn(SUBTYPES, type) ? SUBTYPES[type] : type);
 
 /** What an item without type stands for. */
 const TYPE_OF_KEY: Record<string, string> = { offers: 'Offer', aggregateRating: 'AggregateRating', review: 'Review', reviews: 'Review', reviewRating: 'Rating' };
@@ -58,11 +58,11 @@ const MAX_DEPTH = 20;
 export const typesOf = (item: Item): string[] =>
   [item['@type']].flat().filter((t): t is string => typeof t === 'string').map((t) => t.replace(/^(https?:\/\/(www\.)?schema\.org\/|schema:)/, ''));
 
-const isItem = (value: unknown): value is Item => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const isItem = (value: unknown): value is Item => typeof value === 'object' && value !== null && !Array.isArray(value);
 /** `{"@id": "..."}` alone points to an item described elsewhere. */
 const isReference = (item: Item) => '@id' in item && Object.keys(item).length === 1;
 /** null, "", [] and {} say nothing. */
-const isFilled = (value: unknown): boolean =>
+export const isFilled = (value: unknown): boolean =>
   Array.isArray(value) ? value.some(isFilled) : isItem(value) ? Object.keys(value).length > 0 : value !== undefined && value !== null && String(value).trim() !== '';
 
 interface Found {
@@ -168,12 +168,34 @@ export function invalidValues(items: Item[]): string[] {
   });
 }
 
-const ARTICLE_TYPES = /^(Article|NewsArticle|BlogPosting|TechArticle|Report|ScholarlyArticle)$/;
+const ARTICLE_TYPES = /^(Article|\w*NewsArticle|(LiveBlog|Blog)Posting|TechArticle|APIReference|Report|(Medical)?ScholarlyArticle|SatiricalArticle|AdvertiserContentArticle)$/;
+const isArticleType = (type: string) => ARTICLE_TYPES.test(type);
 
+/** Home page of the site or of one of its languages. */
+export const isHome = ({ url, lang }: Page): boolean => {
+  const { pathname } = new URL(url);
+  const code = /^\/([a-z]{2})(-[a-z]{2,4})?\/?$/i.exec(pathname)?.[1].toLowerCase();
+  return pathname === '/' || (code !== undefined && (!lang || lang.toLowerCase().split(/[-_]/)[0] === code));
+};
+
+const SAME_PAGE = ['url', '@id', 'mainEntityOfPage'];
+/** JSON-LD of the article that the page is about. A list describes several articles, none of which is the page. */
+export function articleOf(page: Page): Item | undefined {
+  const articles = allItems(page.jsonLd.flatMap((j) => j.items)).filter(({ types, key }) => types.some(isArticleType) && ['', 'mainEntity'].includes(key)).map(({ item }) => item);
+  if (articles.length < 2) return articles[0];
+  const address = (value: unknown) => String(isItem(value) ? (value['@id'] ?? value.url) : value).replace(/#.*$/, '').replace(/\/$/, '');
+  return articles.find((item) => SAME_PAGE.some((name) => item[name] !== undefined && address(item[name]) === page.url.replace(/\/$/, '')));
+}
+
+/** og:type is not enough: many sites declare "article" on every page, lists included. */
 export const isArticle = (page: Page): boolean =>
-  page.openGraph.type === 'article' ||
-  Boolean(page.meta['article:published_time']) ||
-  page.jsonLd.some((j) => j.items.some((i) => typesOf(i).some((t) => ARTICLE_TYPES.test(t))));
+  !isHome(page) && (Boolean(page.meta['article:published_time']) || articleOf(page) !== undefined || page.markupTypes.filter(isArticleType).length === 1);
+
+/** News are not meant to be updated. */
+export const isNews = (page: Page): boolean => {
+  const article = articleOf(page);
+  return [...(article ? typesOf(article) : []), ...page.markupTypes].some((type) => /NewsArticle$|^LiveBlogPosting$/.test(type));
+};
 
 /** "Back" or "Read more" is not the name of a page. */
 const NOT_A_NAME = /^\W*(back|return|retour|previous|précédent|read more|learn more|more|see all|view all|voir|tous|toutes|en savoir|lire|here|ici)(?![\p{L}])|^[←‹«<]/iu;
@@ -187,11 +209,6 @@ export interface Proposal {
   /** Why nothing is proposed. */
   skipped?: string;
 }
-
-const isHome = (page: Page, pathname: string): boolean => {
-  const code = /^\/([a-z]{2})(-[a-z]{2,4})?\/?$/i.exec(pathname)?.[1].toLowerCase();
-  return pathname === '/' || (code !== undefined && page.lang?.toLowerCase().split(/[-_]/)[0] === code);
-};
 
 function reasonToSkip(page: Page): string | undefined {
   if (!page.isHtml) return 'not an HTML page';
@@ -228,7 +245,7 @@ export function proposeSchema(page: Page): Proposal {
   const description = page.descriptions[0];
   const price = meta['product:price:amount'] ?? meta['og:price:amount'];
 
-  if (isHome(page, pathname)) {
+  if (isHome(page)) {
     if (!has('Organization') && ![...existing].some((t) => generalType(t) === 'LocalBusiness')) {
       graph.push(compact({
         '@type': 'Organization', '@id': `${origin}/#organization`, url: `${origin}/`,
@@ -255,8 +272,8 @@ export function proposeSchema(page: Page): Proposal {
         offers: amount && currency ? compact({ '@type': 'Offer', url, price: amount, priceCurrency: currency, availability: stock && `https://schema.org/${stock}` }) : undefined,
       }));
     }
-  } else if (isArticle(page)) {
-    if (![...existing].some((t) => ARTICLE_TYPES.test(t))) {
+  } else if (isArticle(page) || openGraph.type === 'article') {
+    if (![...existing].some(isArticleType)) {
       const author = need(meta.author, 'Article.author', (v) => !/^(https?:|@)|\w@\w/.test(v));
       graph.push(compact({
         '@type': 'Article', mainEntityOfPage: url, headline: need(title, 'Article.headline'), description,

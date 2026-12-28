@@ -2,6 +2,7 @@ import type { Config, Thresholds } from '../core/config';
 import { toFindings } from '../core/report';
 import type { Finding, Issue, RuleMeta, RuleOutput } from '../core/types';
 import type { Page } from '../page/parse';
+import { linksToAbout, publisherOf } from '../page/trust';
 import type { Checked, Site } from './crawler';
 import { nearDuplicates } from './similarity';
 import { isAllowed } from './robots';
@@ -19,6 +20,12 @@ const isLive = (page: Page) => page.isHtml && page.status >= 200 && page.status 
 const htmlPages = (site: Site) => [...site.pages.values()].filter(isLive);
 const isCanonical = (page: Page) => !page.canonical || page.canonical === page.url;
 const indexablePages = (site: Site) => htmlPages(site).filter((p) => !p.noindex && isCanonical(p));
+
+/** Home page, if it was crawled. Sites by language have theirs in a folder. */
+const homePage = (site: Site): Page | undefined => {
+  const page = site.pages.get(site.visits.get(`${site.origin}/`)?.finalUrl ?? `${site.origin}/`);
+  return page && isLive(page) ? page : undefined;
+};
 
 /** 401, 403, 429... mean that a robot was refused, not that the page is gone. */
 const isBroken = ({ status, error }: Checked) =>
@@ -283,6 +290,27 @@ export const SITE_RULES: SiteRule[] = [
           const bytes = site.resources.get(src)?.bytes ?? 0;
           return bytes > t.maxImageKb * 1024 ? [`${Math.round(bytes / 1024)} KB ${src}`] : [];
         })),
+  },
+
+  // Trust
+  {
+    id: 'publisher-missing', severity: 'info', category: 'trust',
+    description: 'The home page should describe its publisher (Organization or Person) with links to its official profiles',
+    check: (site) => {
+      const home = homePage(site);
+      if (!home) return undefined;
+      const publisher = publisherOf(home);
+      if (!publisher) return { url: home.url, message: 'No Organization or Person in the structured data of the home page' };
+      return publisher.hasProfiles ? undefined : { url: home.url, message: 'The publisher has no sameAs link to a profile on another site' };
+    },
+  },
+  {
+    id: 'about-missing', severity: 'info', category: 'trust',
+    description: 'The home page should link to an about, contact or legal page',
+    check: (site) => {
+      const home = homePage(site);
+      return home && linksToAbout(home) === false ? { url: home.url, message: 'No link to an about, contact or legal page' } : undefined;
+    },
   },
 
   // AI search

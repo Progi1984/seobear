@@ -59,8 +59,10 @@ export interface Page {
   /** Images listed in srcset: the browser loads one of them. */
   imageCandidates: string[];
   jsonLd: JsonLd[];
-  /** Types described with microdata or RDFa attributes. */
+  /** Types described with microdata or RDFa attributes, once for each item. */
   markupTypes: string[];
+  /** Values of these attributes that tell who publishes the page and when. Comments and reviews are left out. */
+  markupProps: Record<'author' | 'datePublished' | 'dateModified' | 'sameAs', string[]>;
   /** Every named meta tag, by lowercase name or property. */
   meta: Record<string, string>;
   openGraph: Record<string, string>;
@@ -72,6 +74,10 @@ export interface Page {
   /** Same, also without the text of links and headings: where a link could be added. A "|" separates its blocks. */
   linkableText: string;
   blocks: Block[];
+  /** Dates of the <time> tags of the content, without those of comments and related pages. */
+  times: string[];
+  /** Link with rel="author". */
+  hasAuthorLink: boolean;
   contentHash: string;
   /** Words before JavaScript ran, when the page was rendered in a browser. */
   rawWordCount?: number;
@@ -137,6 +143,19 @@ export function countWords(text: string): number {
 
 /** "https://schema.org/Product", "schema:Product" or "Product". */
 const schemaNames = (value = '') => value.split(/\s+/).flatMap((v) => /^(?:https?:\/\/(?:www\.)?schema\.org\/|schema:)?([A-Z]\w+)$/.exec(v)?.[1] ?? []);
+
+const isInside = (el: Element, test: (parent: Element) => boolean): boolean => {
+  for (let parent = el.parentNode; parent; parent = 'parentNode' in parent ? parent.parentNode : null) {
+    if (isElement(parent) && test(parent)) return true;
+  }
+  return false;
+};
+/** Comments, reviews and links to other pages: their authors and dates are not those of the page. */
+const isAside = (el: Element): boolean =>
+  ['nav', 'aside', 'footer'].includes(el.tagName) && !(el.tagName === 'footer' && isInside(el, (parent) => parent.tagName === 'article')) ||
+  [...schemaNames(attr(el, 'itemtype')), ...schemaNames(attr(el, 'typeof'))].some((type) => /^(Comment|UserComments|Review|UserReview)$/.test(type)) ||
+  // Classes of the whole page say what it has, not what it is.
+  !['html', 'body', 'main'].includes(el.tagName) && /(^|[\s_-])(comments?|commentlist|respond|related|recommended|recommendations|similar)([\s_-]|$)/i.test(`${attr(el, 'class') ?? ''} ${attr(el, 'id') ?? ''}`);
 
 function parseJsonLd(raw: string): JsonLd {
   try {
@@ -308,6 +327,10 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
 
   const imageCandidates = values(byTag('img', 'source'), 'srcset').flatMap(srcsetUrls).flatMap((src) => absoluteUrl(src, base) ?? []);
 
+  const markupValues = (name: string) => elements
+    .filter((el) => [attr(el, 'itemprop'), attr(el, 'property')?.replace(/^schema:/, '')].some((v) => v?.split(/\s+/).includes(name)) && !isInside(el, isAside))
+    .map((el) => clean(attr(el, 'content') ?? attr(el, 'datetime') ?? attr(el, 'href') ?? textOf(el))).filter(Boolean);
+
   const jsonLd = byTag('script')
     .filter((el) => attr(el, 'type')?.toLowerCase() === 'application/ld+json')
     .map((el) => parseJsonLd(textOf(el, { raw: true })));
@@ -353,7 +376,8 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     resources: [...new Set(resources)],
     imageCandidates: [...new Set(imageCandidates)],
     jsonLd,
-    markupTypes: [...new Set(elements.flatMap((el) => [...schemaNames(attr(el, 'itemtype')), ...schemaNames(attr(el, 'typeof'))]))],
+    markupTypes: elements.flatMap((el) => [...schemaNames(attr(el, 'itemtype')), ...schemaNames(attr(el, 'typeof'))]),
+    markupProps: { author: markupValues('author'), datePublished: markupValues('datePublished'), dateModified: markupValues('dateModified'), sameAs: markupValues('sameAs') },
     meta: metaByName,
     openGraph: social('property', 'og:'),
     twitter: { ...social('property', 'twitter:'), ...social('name', 'twitter:') },
@@ -362,6 +386,9 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     mainText: main ? clean(textOf(main, { skip })) : '',
     linkableText: main ? clean(textOf(main, { skip: new Set([...skip, ...NOT_LINKABLE]), breaks: true })) : '',
     blocks: main ? readBlocks(main, skip) : [],
+    // An article often has its date and author in its own <header>.
+    times: main ? descendants(main).filter((el) => el.tagName === 'time' && !isInside(el, isAside)).map((el) => clean(attr(el, 'datetime') ?? textOf(el))).filter(Boolean) : [],
+    hasAuthorLink: elements.some((el) => (el.tagName === 'a' || el.tagName === 'link') && hasRel(el, 'author') && !isInside(el, isAside)),
     contentHash: createHash('sha1').update(text.toLowerCase()).digest('hex'),
   };
 }
