@@ -1,5 +1,6 @@
 import { Command, CommanderError, Option } from 'commander';
 import { audit } from '../commands/audit';
+import { crawlCommand } from '../commands/crawl';
 import { checkHttpsRedirect, type DoctorResult } from '../commands/doctorHttps';
 import { checkWwwRedirect, type WwwPreference } from '../commands/doctorWww';
 import type { Config } from '../core/config';
@@ -10,12 +11,16 @@ import { err, ko, ok } from '../utils/output';
 import { credentialScope, parseTarget } from '../utils/target';
 import { VERSION } from '../utils/version';
 import {
+  crawlOptions,
+  crawlProgress,
   createClient,
   publish,
   readConfig,
   validateReportOptions,
+  withCrawlOptions,
   withNetworkOptions,
   withReportOptions,
+  type CrawlFlags,
   type NetworkOptions,
   type ReportOptions,
 } from './options';
@@ -69,6 +74,20 @@ export function buildProgram(): Command {
     const urls = inputs.map((input) => parseTarget(input));
     const { report, failures } = await audit(urls, config, (url) => createClient(options, url, config));
     publishAudit(report, failures, options, config);
+  });
+
+  withReportOptions(
+    withCrawlOptions(
+      withNetworkOptions(program.command('crawl <url>').description('Crawl a site and audit every page, link and sitemap')),
+    ),
+  ).action(async (input: string, options: NetworkOptions & ReportOptions & CrawlFlags) => {
+    validateReportOptions(options);
+    const config = readConfig(options);
+    const start = parseTarget(input);
+    const { onProgress, clear } = crawlProgress();
+    const client = createClient(options, start, config);
+    const report = await crawlCommand(start, crawlOptions(options, config), config, { client, onProgress }).finally(clear);
+    publish(report, options, config);
   });
 
   program

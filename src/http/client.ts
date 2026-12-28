@@ -19,6 +19,8 @@ export interface HttpResult {
   body: Buffer;
   /** True when the body was cut because it exceeded `maxBytes`. */
   truncated: boolean;
+  /** Target of a redirect that `follow` refused: the result is then the redirect itself. */
+  refusedRedirect?: string;
   redirects: Hop[];
   timeMs: number;
 }
@@ -56,6 +58,10 @@ export interface RequestOptions {
   body?: string;
   /** Stops the request, its redirects and its retries. */
   signal?: AbortSignal;
+  /** Decides whether a redirect may be followed. */
+  follow?: (url: string) => boolean;
+  /** Overrides the limit of the client. */
+  maxBytes?: number;
 }
 
 export const DEFAULT_USER_AGENT = 'Mozilla/5.0 (compatible; seobear; +https://github.com/Progi1984/seobear)';
@@ -130,6 +136,7 @@ export class HttpClient {
     const jar = new CookieJar();
     const startedAt = Date.now();
     let url = requestedUrl;
+    let refusedRedirect: string | undefined;
 
     for (;;) {
       // Some sites set a cookie, then redirect to the same page.
@@ -158,8 +165,11 @@ export class HttpClient {
         }
         next.hash = '';
         redirects.push({ url, status: response.status, location: next.href });
-        url = next.href;
-        continue;
+        if (request.follow?.(next.href) ?? true) {
+          url = next.href;
+          continue;
+        }
+        refusedRedirect = next.href;
       }
 
       return {
@@ -169,6 +179,7 @@ export class HttpClient {
         headers: readHeaders(response),
         body,
         truncated,
+        ...(refusedRedirect ? { refusedRedirect } : {}),
         redirects,
         timeMs: Date.now() - startedAt,
       };
@@ -194,7 +205,8 @@ export class HttpClient {
   }
 
   private async sendOnce(url: string, request: RequestOptions, cookies: string) {
-    const { fetchImpl, timeoutMs, userAgent, headers, headersFor, maxBytes } = this.options;
+    const { fetchImpl, timeoutMs, userAgent, headers, headersFor } = this.options;
+    const maxBytes = request.maxBytes ?? this.options.maxBytes;
     // Credentials must not leak to third parties through links or redirects.
     const custom = headersFor(new URL(url)) ? headers : {};
     const sent: Record<string, string> = { 'user-agent': userAgent, accept: '*/*', ...custom, ...request.headers };

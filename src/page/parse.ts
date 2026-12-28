@@ -24,6 +24,8 @@ export interface Page {
   status: number;
   headers: Record<string, string>;
   redirects: Hop[];
+  /** Target of a redirect that was not followed: this is not the page behind it. */
+  refusedRedirect?: string;
   timeMs: number;
   bytes: number;
   isHtml: boolean;
@@ -220,6 +222,7 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     status: result.status,
     headers: result.headers,
     redirects: result.redirects,
+    ...(result.refusedRedirect ? { refusedRedirect: result.refusedRedirect } : {}),
     timeMs: result.timeMs,
     bytes: result.body.length,
     isHtml,

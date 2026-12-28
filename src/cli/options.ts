@@ -4,6 +4,7 @@ import { loadConfig, type Config } from '../core/config';
 import { ALL_RULES, RULE_IDS } from '../core/registry';
 import { shouldFail } from '../core/report';
 import type { FailOn, Report } from '../core/types';
+import { DEFAULT_CRAWL_OPTIONS, type CrawlOptions } from '../crawl/crawler';
 import { HttpClient } from '../http/client';
 import { FORMATS, render, type Format } from '../report/render';
 import { EXIT_FAILED } from '../utils/exitCodes';
@@ -15,7 +16,13 @@ export function positiveInt(value: string): number {
   return n;
 }
 
-const collect = (value: string, previous: string[] = []) => [...previous, value];
+export function nonNegativeInt(value: string): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0) throw new InvalidArgumentError('expected zero or a positive integer.');
+  return n;
+}
+
+export const collect = (value: string, previous: string[] = []) => [...previous, value];
 
 export interface NetworkOptions {
   timeout: number;
@@ -32,6 +39,55 @@ export const withNetworkOptions = (command: Command) =>
     .option('--header <name: value>', 'extra header sent to the audited host only (repeatable)', collect)
     .addOption(new Option('--auth <user:password>', 'HTTP basic authentication, never sent in clear unless the URL starts with http://').env('SEOBEAR_AUTH'))
     .option('--insecure', 'accept invalid certificates (staging only)');
+
+export interface CrawlFlags {
+  maxPages?: number;
+  maxDepth?: number;
+  concurrency?: number;
+  delay?: number;
+  include?: string[];
+  exclude?: string[];
+  ignoreRobots?: boolean;
+  external: boolean;
+  resources: boolean;
+}
+
+export const withCrawlOptions = (command: Command) =>
+  command
+    .option('--max-pages <n>', `pages to crawl (default: ${DEFAULT_CRAWL_OPTIONS.maxPages})`, positiveInt)
+    .option('--max-depth <n>', 'clicks from the start page', nonNegativeInt)
+    .option('--concurrency <n>', `parallel requests (default: ${DEFAULT_CRAWL_OPTIONS.concurrency})`, positiveInt)
+    .option('--delay <ms>', 'pause between requests', nonNegativeInt)
+    .option('--include <pattern>', 'only crawl matching URLs, * is a wildcard (repeatable)', collect)
+    .option('--exclude <pattern>', 'skip matching URLs (repeatable)', collect)
+    .option('--ignore-robots', 'crawl URLs blocked by robots.txt (your own site only)')
+    .option('--no-external', 'do not check external links')
+    .option('--no-resources', 'do not check images, scripts and stylesheets');
+
+/** Command line first, then the configuration file, then the defaults. */
+export function crawlOptions(flags: CrawlFlags, { crawl }: Config): CrawlOptions {
+  const defaults = DEFAULT_CRAWL_OPTIONS;
+  return {
+    maxPages: flags.maxPages ?? crawl.maxPages ?? defaults.maxPages,
+    maxDepth: flags.maxDepth ?? crawl.maxDepth,
+    concurrency: flags.concurrency ?? crawl.concurrency ?? defaults.concurrency,
+    delayMs: flags.delay ?? crawl.delay ?? defaults.delayMs,
+    include: flags.include ?? crawl.include ?? defaults.include,
+    exclude: flags.exclude ?? crawl.exclude ?? defaults.exclude,
+    ignoreRobots: flags.ignoreRobots ?? false,
+    checkExternal: flags.external,
+    checkResources: flags.resources,
+  };
+}
+
+/** Live counter on stderr, only in a terminal. */
+export function crawlProgress(): { onProgress?: (done: number, queued: number) => void; clear: () => void } {
+  if (!process.stderr.isTTY) return { clear: () => undefined };
+  return {
+    onProgress: (done, queued) => void process.stderr.write(`\r${done}/${queued} URLs `),
+    clear: () => void process.stderr.write('\r\x1b[K'),
+  };
+}
 
 export interface ReportOptions {
   config?: string;
