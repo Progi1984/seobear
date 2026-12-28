@@ -4,6 +4,7 @@ import { DECAY_RULES } from '../api/contentDecay';
 import { CRUX_RULES } from '../api/crux';
 import { GSC_RULES } from '../api/searchConsole';
 import { LIGHTHOUSE_RULES } from '../browser/lighthouse';
+import { AI_HISTORY_RULES } from '../commands/aiHistory';
 import { CITABILITY_SCORE_RULES } from '../commands/citability';
 import { LOG_RULES } from '../commands/logs';
 import { RANK_RULES } from '../commands/rank';
@@ -24,6 +25,7 @@ export const ALL_RULES: RuleMeta[] = [
   ...LOG_RULES,
   ...RANK_RULES,
   ...AI_RULES,
+  ...AI_HISTORY_RULES,
   ...CITABILITY_RULES,
   ...CITABILITY_SCORE_RULES,
 ];

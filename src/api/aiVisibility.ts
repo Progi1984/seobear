@@ -139,6 +139,8 @@ export interface VisibilityOptions {
   brand: string;
   site: string;
   competitors: string[];
+  /** Times each question is asked, as answers vary. */
+  runs?: number;
 }
 
 export async function aiVisibility(
@@ -149,48 +151,53 @@ export async function aiVisibility(
 ): Promise<Report> {
   const host = parseTarget(options.site).hostname.replace(/^www\./, '');
   if (!options.brand.trim()) throw new UsageError('The name of the brand is empty');
-  // Each answer is billed: nothing is asked twice.
+  // Each answer is billed: nothing is asked twice by mistake.
   const questions = [...new Set(prompts.map((p) => p.trim()).filter(Boolean))];
   const unique = [...new Map(assistants.map((a) => [a.name, a])).values()];
   const names = [...new Set(options.competitors.map((c) => c.trim()).filter(Boolean))];
+  const runs = options.runs ?? 1;
+  // The whole list, then again: if the quota runs out, all the questions suffer alike.
+  const requests = Array.from({ length: runs }, (_, i) => questions.map((prompt) => ({ prompt, run: i + 1 }))).flat();
   const failures: string[] = [];
   const errors: unknown[] = [];
   // One by one for each assistant: a refused key must not stop the others.
   const jobs = (await Promise.all(unique.map(async ({ name, ask }) => {
-    const answers = new Map<string, AiAnswer>();
+    const answers = new Map<(typeof requests)[number], AiAnswer>();
     try {
-      failures.push(...await forEachTolerant(questions, 3, (prompt) => `${name}: ${prompt}`, async (prompt) => {
-        const answer = await ask(prompt);
+      failures.push(...await forEachTolerant(requests, 3, ({ prompt, run }) => `${name}: ${prompt}${runs > 1 ? ` (${run}/${runs})` : ''}`, async (request) => {
+        const answer = await ask(request.prompt);
         if (!answer.text.trim()) throw new Error('empty answer');
-        answers.set(prompt, answer);
+        answers.set(request, answer);
       }));
     } catch (error) {
       errors.push(error);
       failures.push(`${name}: no answer, ${(error as Error).message}`);
     }
-    return questions.flatMap((prompt) => {
-      const answer = answers.get(prompt);
-      return answer ? [{ name, prompt, answer }] : [];
+    return requests.flatMap((request) => {
+      const answer = answers.get(request);
+      return answer ? [{ name, prompt: request.prompt, answer }] : [];
     });
   }))).flat();
   if (!jobs.length) throw errors[0] ?? new UsageError('No prompt');
 
-  const findings: Finding[] = [];
-  const details = jobs.map((job) => {
-    const { text, sources } = job.answer;
-    const mentioned = mentions(text, options.brand);
-    const cited = sources.some((url) => isOn(url, host));
-    const competitors = names.filter((c) => mentions(text, c));
-    const where = `${job.name}: ${job.prompt}`;
-    if (!mentioned && competitors.length) {
-      findings.push(...toFindings(AI_RULES[0], { message: `${options.brand} is absent, unlike ${competitors.length} competitor(s)`, details: competitors }, where, config));
-    } else if (!mentioned) {
-      findings.push(...toFindings(AI_RULES[1], `${options.brand} is not mentioned`, where, config));
-    } else if (!cited) {
-      findings.push(...toFindings(AI_RULES[2], `${options.brand} is mentioned but ${host} is not cited`, where, config));
+  const details = jobs.map(({ name, prompt, answer: { text, sources } }) => ({
+    assistant: name, prompt, mentioned: mentions(text, options.brand), cited: sources.some((url) => isOn(url, host)),
+    competitors: names.filter((c) => mentions(text, c)), sources: [...new Set(sources)], answer: text,
+  }));
+  // One finding for each question, however many times it was asked.
+  const findings: Finding[] = unique.flatMap(({ name }) => questions.flatMap((prompt) => {
+    const own = details.filter((d) => d.assistant === name && d.prompt === prompt);
+    const without = own.filter((d) => !d.mentioned);
+    const where = `${name}: ${prompt}`;
+    if (without.length * 2 > own.length) {
+      const share = own.length > 1 ? ` from ${without.length} of ${own.length} answers` : '';
+      const competitors = names.filter((c) => without.some((d) => d.competitors.includes(c)));
+      return competitors.length
+        ? toFindings(AI_RULES[0], { message: `${options.brand} is absent${share}, unlike ${competitors.length} competitor(s)`, details: competitors }, where, config)
+        : toFindings(AI_RULES[1], share ? `${options.brand} is absent${share}` : `${options.brand} is not mentioned`, where, config);
     }
-    return { assistant: job.name, prompt: job.prompt, mentioned, cited, competitors, sources: [...new Set(sources)], answer: text };
-  });
+    return own.length && !own.some((d) => d.cited) ? toFindings(AI_RULES[2], `${options.brand} is mentioned but ${host} is not cited`, where, config) : [];
+  }));
 
   const percent = (list: typeof details, test: (d: (typeof details)[number]) => boolean) =>
     (list.length ? `${Math.round((list.filter(test).length / list.length) * 100)}%` : 'n/a');
