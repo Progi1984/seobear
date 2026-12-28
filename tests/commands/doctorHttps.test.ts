@@ -55,6 +55,25 @@ test.describe('checkHttpsRedirect', () => {
     expect((await check('example.com', routes)).success).toBe(false);
   });
 
+  test('fails on a redirect loop', async () => {
+    const routes = { 'http://example.com/': { location: 'https://example.com/' }, 'https://example.com/': { location: 'http://example.com/' } };
+    const result = await check('example.com', routes);
+    expect(result).toMatchObject({ success: false, message: expect.stringContaining('Redirect loop') });
+  });
+
+  test('fails when redirected to a host that does not exist', async () => {
+    const result = await check('example.com', { 'http://example.com/': { location: 'https://gone.example.net/' } });
+    expect(result).toEqual({ success: false, message: 'http://example.com/ redirects to gone.example.net, which does not exist' });
+  });
+
+  test('does not send plain HTTP to the port of an HTTPS URL', async () => {
+    const routes = { 'http://example.com/': { location: 'https://example.com:8443/' }, 'https://example.com:8443/': {} };
+    expect((await check('https://example.com:8443', routes)).success).toBe(true);
+    // Without https://, the port is the one of the HTTP version.
+    const plain = { 'http://example.com:8080/': { location: 'https://example.com/' }, 'https://example.com/': {} };
+    expect((await check('example.com:8080', plain)).success).toBe(true);
+  });
+
   test('throws when the host does not exist', async () => {
     await expect(check('example.com', {})).rejects.toThrow('Host not found');
   });

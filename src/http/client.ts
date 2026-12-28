@@ -1,5 +1,9 @@
 /** Minimal HTTP client that keeps track of every redirect hop. */
 
+import { setTimeout as sleep } from 'node:timers/promises';
+import { Agent, EnvHttpProxyAgent, fetch as undiciFetch } from 'undici';
+import { CookieJar } from './cookies';
+
 export interface Hop {
   url: string;
   status: number;
@@ -50,6 +54,8 @@ export interface RequestOptions {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
+  /** Stops the request, its redirects and its retries. */
+  signal?: AbortSignal;
 }
 
 export const DEFAULT_USER_AGENT = 'Mozilla/5.0 (compatible; seobear; +https://github.com/Progi1984/seobear)';
@@ -58,7 +64,16 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const RETRY_STATUSES = new Set([429, 502, 503, 504]);
 const MAX_RETRY_WAIT_MS = 30_000;
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Request headers that hold no secret: the others stay on the origin they were meant for. */
+const PORTABLE_HEADERS = new Set(['user-agent', 'accept', 'accept-language']);
+
+/** The `fetch` of Node gives up on connections after 10 seconds, whatever the timeout asked. */
+function createFetch(timeoutMs: number): typeof fetch {
+  const options = { connect: { timeout: timeoutMs }, headersTimeout: 0, bodyTimeout: 0 };
+  // Same switch as the `fetch` of Node.
+  const dispatcher = process.env.NODE_USE_ENV_PROXY === '1' ? new EnvHttpProxyAgent(options) : new Agent(options);
+  return ((url: string, init: object) => undiciFetch(url, { ...init, dispatcher })) as unknown as typeof fetch;
+}
 
 export class HttpClient {
   private readonly options: Required<Omit<HttpClientOptions, 'headersHost'>> & { headersHost?: string };
@@ -73,7 +88,7 @@ export class HttpClient {
       headersHost: options.headersHost,
       maxRedirects: options.maxRedirects ?? 10,
       maxBytes: options.maxBytes ?? 10 * 1024 * 1024,
-      fetchImpl: options.fetchImpl ?? fetch,
+      fetchImpl: options.fetchImpl ?? createFetch(options.timeoutMs ?? 15_000),
     };
   }
 
@@ -81,16 +96,21 @@ export class HttpClient {
   async request(requestedUrl: string, request: RequestOptions = {}): Promise<HttpResult> {
     const redirects: Hop[] = [];
     const seen = new Set<string>();
+    const jar = new CookieJar();
     const startedAt = Date.now();
     let url = requestedUrl;
 
     for (;;) {
-      if (seen.has(url)) {
+      // Some sites set a cookie, then redirect to the same page.
+      const cookies = jar.header(url);
+      const step = `${url} ${cookies}`;
+      if (seen.has(step)) {
         throw new HttpError('redirect', `Redirect loop on ${url}`, requestedUrl);
       }
-      seen.add(url);
+      seen.add(step);
 
-      const { response, body, truncated } = await this.send(url, request);
+      const { response, body, truncated } = await this.send(url, scopeHeaders(request, requestedUrl, url), cookies);
+      jar.store(url, response.headers.getSetCookie());
       const location = response.headers.get('location');
       if (REDIRECT_STATUSES.has(response.status) && location) {
         if (redirects.length >= this.options.maxRedirects) {
@@ -124,33 +144,37 @@ export class HttpClient {
     }
   }
 
-  private async send(url: string, request: RequestOptions) {
+  private async send(url: string, request: RequestOptions, cookies: string) {
     const { retries, retryDelayMs } = this.options;
     for (let attempt = 0; ; attempt++) {
       try {
-        const result = await this.sendOnce(url, request);
+        const result = await this.sendOnce(url, request, cookies);
         if (attempt >= retries || !RETRY_STATUSES.has(result.response.status)) return result;
         const retryAfter = Number(result.response.headers.get('retry-after')) * 1000;
-        await sleep(Math.min(retryAfter || retryDelayMs * 2 ** attempt, MAX_RETRY_WAIT_MS));
+        await sleep(Math.min(retryAfter || retryDelayMs * 2 ** attempt, MAX_RETRY_WAIT_MS), undefined, { signal: request.signal });
       } catch (error) {
+        if (request.signal?.aborted) throw error;
         const failure = toHttpError(error, url, this.options.timeoutMs);
         // A bad certificate or an unknown host will not fix itself.
         if (attempt >= retries || failure.kind === 'tls' || failure.kind === 'dns') throw failure;
-        await sleep(retryDelayMs * 2 ** attempt);
+        await sleep(retryDelayMs * 2 ** attempt, undefined, { signal: request.signal });
       }
     }
   }
 
-  private async sendOnce(url: string, request: RequestOptions) {
+  private async sendOnce(url: string, request: RequestOptions, cookies: string) {
     const { fetchImpl, timeoutMs, userAgent, headers, headersHost, maxBytes } = this.options;
     // Credentials must not leak to third parties through links or redirects.
     const custom = headersHost && new URL(url).host === headersHost ? headers : {};
+    const sent: Record<string, string> = { 'user-agent': userAgent, accept: '*/*', ...custom, ...request.headers };
+    if (cookies) sent.cookie = sent.cookie ? `${sent.cookie}; ${cookies}` : cookies;
+    const timeout = AbortSignal.timeout(timeoutMs);
     const response = await fetchImpl(url, {
       method: request.method ?? 'GET',
       redirect: 'manual',
-      headers: { 'user-agent': userAgent, accept: '*/*', ...custom, ...request.headers },
+      headers: sent,
       body: request.body,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: request.signal ? AbortSignal.any([timeout, request.signal]) : timeout,
     });
 
     const chunks: Uint8Array[] = [];
@@ -174,15 +198,24 @@ export class HttpClient {
   }
 }
 
+/** Credentials given for a URL must not follow a redirect to another origin. */
+function scopeHeaders(request: RequestOptions, requestedUrl: string, url: string): RequestOptions {
+  if (!request.headers || new URL(url).origin === new URL(requestedUrl).origin) return request;
+  const headers = Object.entries(request.headers).filter(([name]) => PORTABLE_HEADERS.has(name.toLowerCase()));
+  return { ...request, headers: Object.fromEntries(headers) };
+}
+
 function toHttpError(error: unknown, url: string, timeoutMs: number): HttpError {
   if (error instanceof HttpError) return error;
   const err = error as Error & { cause?: { code?: string; message?: string } };
-  if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+  const code = err?.cause?.code ?? '';
+  if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || code === 'UND_ERR_CONNECT_TIMEOUT') {
     return new HttpError('timeout', `No response within ${timeoutMs} ms`, url);
   }
-  const code = err?.cause?.code ?? '';
   const host = new URL(url).host;
-  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return new HttpError('dns', `Host not found: ${host}`, url);
+  if (code === 'ENOTFOUND') return new HttpError('dns', `Host not found: ${host}`, url);
+  // The resolver is unavailable: this says nothing about the host.
+  if (code === 'EAI_AGAIN') return new HttpError('network', `DNS lookup of ${host} failed temporarily`, url);
   if (/CERT|SSL|TLS|SELF_SIGNED|UNABLE_TO_/.test(code)) {
     return new HttpError('tls', `Invalid TLS certificate or handshake for ${host} (${code})`, url);
   }

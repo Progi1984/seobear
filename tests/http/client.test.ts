@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { HttpClient } from '../../src/http/client';
-import { startServer, type TestServer } from '../helpers/server';
+import { CookieJar } from '../../src/http/cookies';
+import { fakeFetch, startServer, type TestServer } from '../helpers/server';
 
 let server: TestServer;
 let other: TestServer;
@@ -17,6 +18,9 @@ test.beforeAll(async () => {
         return redirect('/c', 302);
       case '/loop':
         return redirect('/loop');
+      case '/cookie':
+        if (req.headers.cookie?.includes('seen=1')) return res.end(req.headers.cookie);
+        return res.writeHead(302, { location: '/cookie', 'set-cookie': 'seen=1; Path=/' }).end();
       case '/out':
         return redirect(other.url);
       case '/hang':
@@ -73,4 +77,50 @@ test('never sends custom headers to another host', async () => {
   await client.request(`${server.url}/out`);
   expect(server.requests.at(-1)?.headers.authorization).toBe('Basic secret');
   expect(other.requests.at(-1)?.headers.authorization).toBeUndefined();
+});
+
+test('keeps the headers of a request on their origin', async () => {
+  const headers = { authorization: 'Bearer secret', 'x-api-key': 'secret', 'user-agent': 'robot' };
+  await new HttpClient().request(`${server.url}/out`, { headers });
+  expect(server.requests.at(-1)?.headers).toMatchObject(headers);
+  expect(other.requests.at(-1)?.headers).toMatchObject({ 'user-agent': 'robot' });
+  expect(JSON.stringify(other.requests.at(-1)?.headers)).not.toContain('secret');
+});
+
+test('sends back cookies set before a redirect to the same page', async () => {
+  const client = new HttpClient({ headers: { cookie: 'mine=2' }, headersHost: server.host });
+  const result = await client.request(`${server.url}/cookie`);
+  expect(result.body.toString()).toBe('mine=2; seen=1');
+  expect(result.redirects).toHaveLength(1);
+});
+
+test('only sends cookies where they belong', () => {
+  const jar = new CookieJar();
+  jar.store('https://www.a.com/', ['own=1', 'all=2; Domain=.a.com', 'safe=3; Secure', 'other=4; Domain=b.com', 'broken']);
+  expect(jar.header('https://www.a.com/')).toBe('own=1; all=2; safe=3');
+  expect(jar.header('http://www.a.com/')).toBe('own=1; all=2');
+  expect(jar.header('https://a.com/')).toBe('all=2');
+  expect(jar.header('https://b.com/')).toBe('');
+  jar.store('https://www.a.com/', ['own=; Max-Age=0', 'all=; Domain=a.com; Expires=Thu, 01 Jan 1970 00:00:00 GMT']);
+  expect(jar.header('https://www.a.com/')).toBe('safe=3');
+});
+
+test('retries a DNS outage but not an unknown host', async () => {
+  const failing = async (code: string) => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code } });
+    }) as unknown as typeof fetch;
+    const error: unknown = await new HttpClient({ retries: 1, retryDelayMs: 1, fetchImpl }).request('https://a.com/').catch((e: unknown) => e);
+    return { calls, error };
+  };
+  expect(await failing('EAI_AGAIN')).toMatchObject({ calls: 2, error: { kind: 'network' } });
+  expect(await failing('ENOTFOUND')).toMatchObject({ calls: 1, error: { kind: 'dns' } });
+});
+
+test('reports a slow connection as a timeout', async () => {
+  const fetchImpl = fakeFetch({ 'https://a.com/': { error: 'UND_ERR_CONNECT_TIMEOUT' } });
+  const client = new HttpClient({ retries: 0, timeoutMs: 20_000, fetchImpl });
+  await expect(client.request('https://a.com/')).rejects.toMatchObject({ kind: 'timeout', message: 'No response within 20000 ms' });
 });

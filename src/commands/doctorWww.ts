@@ -1,6 +1,6 @@
-import { HttpClient, HttpError } from '../http/client';
-import { bareHost, parseTarget } from '../utils/target';
-import type { DoctorResult } from './doctorHttps';
+import { HttpClient, HttpError, type HttpResult } from '../http/client';
+import { bareHost, parseHttpTarget } from '../utils/target';
+import { siteDefect, type DoctorResult } from './doctorHttps';
 
 export type WwwPreference = 'any' | 'www' | 'apex';
 
@@ -10,22 +10,30 @@ export async function checkWwwRedirect(
   prefer: WwwPreference = 'any',
   client = new HttpClient(),
 ): Promise<DoctorResult> {
-  const target = parseTarget(domain, 'http');
-  target.protocol = 'http:';
+  const target = parseHttpTarget(domain);
   const apexHost = bareHost(target.host);
 
-  const visit = async (host: string) => {
+  const controller = new AbortController();
+  const visit = async (host: string): Promise<{ response: HttpResult | null; defect?: string }> => {
     const url = new URL(target.href);
     url.host = host;
     try {
-      return await client.request(url.href);
+      return { response: await client.request(url.href, { signal: controller.signal }) };
     } catch (error) {
-      if (error instanceof HttpError && error.kind === 'dns') return null;
+      const defect = siteDefect(error, url);
+      if (defect) return { response: null, defect };
+      if (error instanceof HttpError && error.kind === 'dns') return { response: null };
+      // The check cannot run any more: no need to wait for the other host.
+      controller.abort();
       throw error;
     }
   };
 
-  const [apex, www] = await Promise.all([visit(apexHost), visit(`www.${apexHost}`)]);
+  const visits = await Promise.all([visit(apexHost), visit(`www.${apexHost}`)]);
+  const defect = visits.find((v) => v.defect)?.defect;
+  if (defect) return { success: false, message: defect };
+
+  const [apex, www] = [visits[0].response, visits[1].response];
   const reached = [apex, www].filter((r) => r !== null);
   if (reached.length === 0) throw new HttpError('dns', `Host not found: ${apexHost}`, target.href);
 

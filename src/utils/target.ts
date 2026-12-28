@@ -25,5 +25,13 @@ export function parseTarget(input: string, defaultProtocol: 'http' | 'https' = '
   return url;
 }
 
+/** Plain HTTP version of a target. The port of an https:// URL does not speak HTTP: it is dropped. */
+export function parseHttpTarget(input: string): URL {
+  const target = parseTarget(input, 'http');
+  if (target.protocol === 'https:') target.port = '';
+  target.protocol = 'http:';
+  return target;
+}
+
 /** Host without its leading `www.`. */
 export const bareHost = (host: string) => host.replace(/^www\./, '');

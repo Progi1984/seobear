@@ -25,3 +25,7 @@ node dist/index.js --help
 | 0 | Everything is fine |
 | 1 | The site fails a check |
 | 2 | The check could not run (network, invalid option, missing credentials) |
+
+A bad certificate, a redirect loop or a redirect to a host that does not exist is a fault of the site: the exit code is 1.
+
+Behind a proxy, set `NODE_USE_ENV_PROXY=1` with `HTTPS_PROXY` and `HTTP_PROXY`.

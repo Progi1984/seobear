@@ -47,6 +47,38 @@ test.describe('checkWwwRedirect', () => {
     expect((await check('example.com', routes)).success).toBe(false);
   });
 
+  test('fails when a host redirects to one that does not exist', async () => {
+    const routes = { 'http://example.com/': {}, 'http://www.example.com/': { location: 'https://old.example.net/' } };
+    const result = await check('example.com', routes);
+    expect(result).toEqual({ success: false, message: 'http://www.example.com/ redirects to old.example.net, which does not exist' });
+  });
+
+  test('fails on an invalid certificate or a redirect loop', async () => {
+    const www = { location: 'https://www.example.com/' };
+    for (const secure of [{ error: 'ERR_TLS_CERT_ALTNAME_INVALID' }, { location: 'http://www.example.com/' }]) {
+      const routes = { 'http://example.com/': {}, 'http://www.example.com/': www, 'https://www.example.com/': secure };
+      expect((await check('example.com', routes)).success).toBe(false);
+    }
+  });
+
+  test('does not take a DNS outage for a missing host', async () => {
+    const routes = { 'http://example.com/': {}, 'http://www.example.com/': { error: 'EAI_AGAIN' } };
+    await expect(check('example.com', routes)).rejects.toThrow('DNS lookup of www.example.com failed temporarily');
+  });
+
+  test('stops the other visit when the check cannot run', async () => {
+    let stopped = false;
+    const fetchImpl = ((url: string, { signal }: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        if (url === 'http://example.com/') reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }));
+        else signal.addEventListener('abort', () => reject(signal.reason as Error), { once: true });
+        signal.addEventListener('abort', () => (stopped = true), { once: true });
+      })) as unknown as typeof fetch;
+    const client = new HttpClient({ fetchImpl, retries: 1, retryDelayMs: 1 });
+    await expect(checkWwwRedirect('example.com', 'any', client)).rejects.toThrow('Connection to example.com failed');
+    expect(stopped).toBe(true);
+  });
+
   test('throws when no host exists', async () => {
     await expect(check('example.com', {})).rejects.toThrow('Host not found');
   });

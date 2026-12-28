@@ -1,5 +1,5 @@
 import { HttpClient, HttpError } from '../http/client';
-import { bareHost, parseTarget } from '../utils/target';
+import { bareHost, parseHttpTarget } from '../utils/target';
 
 export interface DoctorResult {
   success: boolean;
@@ -8,16 +8,29 @@ export interface DoctorResult {
   status?: number;
 }
 
+/**
+ * Message when an error comes from the site itself: bad certificate, broken
+ * redirects, redirect to a host that does not exist. Undefined when the check
+ * could not run.
+ */
+export function siteDefect(error: unknown, visited: URL): string | undefined {
+  if (!(error instanceof HttpError)) return undefined;
+  if (error.kind === 'tls' || error.kind === 'redirect') return error.message;
+  const failed = new URL(error.url);
+  if (error.kind !== 'dns' || failed.hostname === visited.hostname) return undefined;
+  return `${visited.href} redirects to ${failed.host}, which does not exist`;
+}
+
 /** Checks that the http:// version ends on a working https:// page of the same site. */
 export async function checkHttpsRedirect(domain: string, client = new HttpClient()): Promise<DoctorResult> {
-  const target = parseTarget(domain, 'http');
-  target.protocol = 'http:';
+  const target = parseHttpTarget(domain);
 
   let response;
   try {
     response = await client.request(target.href);
   } catch (error) {
-    if (error instanceof HttpError && error.kind === 'tls') return { success: false, message: error.message };
+    const defect = siteDefect(error, target);
+    if (defect) return { success: false, message: defect };
     throw error;
   }
 
