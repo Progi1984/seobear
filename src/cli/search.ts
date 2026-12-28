@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { InvalidArgumentError, Option, type Command } from 'commander';
 import { Bing, bingBacklinks, bingCrawlIssues, bingPerformance, bingSites } from '../api/bing';
+import { contentDecay, MAX_MONTHS } from '../api/contentDecay';
 import { Crux, cruxReport, FORM_FACTORS, type FormFactor } from '../api/crux';
 import { indexNow } from '../api/indexNow';
 import { requireEnv } from '../api/request';
@@ -21,6 +22,12 @@ function dayCount(value: string): number {
   const days = positiveInt(value);
   if (days > MAX_DAYS) throw new InvalidArgumentError(`Google keeps 16 months: expected ${MAX_DAYS} at most.`);
   return days;
+}
+
+function monthCount(value: string): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 6 || n > MAX_MONTHS) throw new InvalidArgumentError(`expected 6 to ${MAX_MONTHS}.`);
+  return n;
 }
 
 function dimensions(value: string): Dimension[] {
@@ -115,6 +122,18 @@ export function registerSearchCommands(program: Command): void {
       return source.complete(await gscInspect(new SearchConsole(), site, source.urls, config));
     }),
   );
+
+  withReportOptions(
+    program
+      .command('gsc:decay <site>')
+      .description('Search Console: pages losing clicks for months, and why')
+      .option('--months <n>', `months to read, up to ${MAX_MONTHS}, needed to tell seasons apart`, monthCount, MAX_MONTHS)
+      .option('--drop <percent>', 'loss since the best period', percentage, 30)
+      .option('--limit <n>', 'rows to display', positiveInt, 50)
+      .option('--min-clicks <n>', 'monthly clicks at best', positiveInt, 20),
+  ).action((site: string, o: ReportOptions & { months: number; drop: number; limit: number; minClicks: number }) =>
+    runReport(o, (config) =>
+      contentDecay(new SearchConsole(), site, { months: o.months, dropPercent: o.drop, minClicks: o.minClicks, limit: o.limit }, config)));
 
   withReportOptions(program.command('gsc:sitemaps <site>').description('Search Console: state of the submitted sitemaps')).action(
     (site: string, options: ReportOptions) => runReport(options, (config) => gscSitemaps(new SearchConsole(), site, config)),

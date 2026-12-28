@@ -1,7 +1,7 @@
 import type { Config } from '../core/config';
 import { createReport, toFindings } from '../core/report';
 import type { Finding, Report, RuleMeta } from '../core/types';
-import { parseTarget } from '../utils/target';
+import { bareHost, parseTarget } from '../utils/target';
 import { googleAccessToken } from './googleAuth';
 import { ApiClient, forEachTolerant, type ApiOptions } from './request';
 
@@ -35,6 +35,37 @@ export interface Row {
   impressions: number;
   ctr: number;
   position: number;
+}
+
+/** Same page with or without a final slash, a section, HTTPS or www. */
+export const pageKey = (url: string): string => {
+  if (!URL.canParse(url)) return url;
+  const { host, pathname, search } = new URL(url);
+  return `${bareHost(host)}${pathname.replace(/\/$/, '')}${search}`;
+};
+
+/** Adds up the addresses of each page. Google also counts links to a section, for the same searches as their page. */
+export function byPage(rows: Row[]): Map<string, Row> {
+  const pages = new Map<string, Row[]>();
+  for (const row of rows) {
+    const key = pageKey(row.keys[0]);
+    const same = pages.get(key);
+    if (same) same.push(row);
+    else pages.set(key, [row]);
+  }
+  return new Map([...pages].map(([key, list]) => {
+    const isSection = (r: Row) => r.keys[0].includes('#');
+    const whole = list.filter((r) => !isSection(r));
+    const main = whole.length ? whole : list;
+    const shown = main.reduce((sum, r) => sum + r.impressions, 0);
+    const impressions = Math.max(shown, ...list.filter(isSection).map((r) => r.impressions));
+    const clicks = list.reduce((sum, r) => sum + r.clicks, 0);
+    const best = main.reduce((a, b) => (b.impressions > a.impressions ? b : a));
+    return [key, {
+      keys: [best.keys[0].replace(/#.*$/s, '')], clicks, impressions, ctr: clicks / (impressions || 1),
+      position: main.reduce((sum, r) => sum + r.position * r.impressions, 0) / (shown || 1),
+    }];
+  }));
 }
 
 /** `example.com` designates the domain property, a URL the URL-prefix property. */
