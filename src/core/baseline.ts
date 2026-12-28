@@ -112,6 +112,10 @@ const withoutMeasures = (text: string) =>
 const BROKEN_RULES = new Set(['broken-link', 'broken-external-link', 'broken-resource']);
 const brokenUrl = (detail: string) => /(https?:\/\/\S+)(?: "[^]*")?$/.exec(detail)?.[1] ?? detail;
 
+/** "Product.offers[2].price: "12,50", expected...": places in lists move, and another wrong value is the same problem. */
+const SCHEMA_RULES = new Set(['jsonld-properties', 'jsonld-values']);
+const schemaProblem = (detail: string) => detail.replace(/\[\d+\]/g, '').replace(/"[^]*"/, '""');
+
 /** Their findings are groups of pages, in the order in which the server answered. */
 const GROUP_RULES = new Set(['duplicate-title', 'duplicate-description', 'duplicate-content', 'near-duplicate']);
 
@@ -124,7 +128,8 @@ export function compareReports(before: Report, after: Report): Comparison {
   const keysOf = (f: Finding): string[] => {
     const base = `${f.rule} ${strip(f.url)}`;
     if (!f.details?.length) return [`${base} ${withoutMeasures(strip(f.message))}`];
-    return f.details.map((d) => `${base} ${withoutMeasures(strip(BROKEN_RULES.has(f.rule) ? brokenUrl(d) : d))}`);
+    const problem = BROKEN_RULES.has(f.rule) ? brokenUrl : SCHEMA_RULES.has(f.rule) ? schemaProblem : (d: string) => d;
+    return f.details.map((d) => `${base} ${withoutMeasures(strip(problem(d)))}`);
   };
   const isGroup = (f: Finding) => GROUP_RULES.has(f.rule) && Boolean(f.details?.length);
   // near-duplicate: "/page (87%)" or "/page (87% of the shorter one)".

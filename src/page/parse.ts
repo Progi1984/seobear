@@ -52,6 +52,10 @@ export interface Page {
   /** Images listed in srcset: the browser loads one of them. */
   imageCandidates: string[];
   jsonLd: JsonLd[];
+  /** Types described with microdata or RDFa attributes. */
+  markupTypes: string[];
+  /** Every named meta tag, by lowercase name or property. */
+  meta: Record<string, string>;
   openGraph: Record<string, string>;
   twitter: Record<string, string>;
   text: string;
@@ -122,6 +126,9 @@ export function countWords(text: string): number {
   }
   return count;
 }
+
+/** "https://schema.org/Product", "schema:Product" or "Product". */
+const schemaNames = (value = '') => value.split(/\s+/).flatMap((v) => /^(?:https?:\/\/(?:www\.)?schema\.org\/|schema:)?([A-Z]\w+)$/.exec(v)?.[1] ?? []);
 
 function parseJsonLd(raw: string): JsonLd {
   try {
@@ -196,6 +203,12 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
   const isInForm = main !== undefined && descendants(main).some((el) => el.tagName === 'form' && size(el) > size(main) / 2);
   const skip = isInForm ? new Set([...BOILERPLATE].filter((tag) => tag !== 'form')) : BOILERPLATE;
   const mainElements = new Set(main ? descendants(main, skip) : []);
+
+  const metaByName: Record<string, string> = {};
+  for (const el of metas) {
+    const name = (attr(el, 'name') ?? attr(el, 'property'))?.toLowerCase();
+    if (name) metaByName[name] ??= clean(attr(el, 'content'));
+  }
 
   const links: Link[] = byTag('a').flatMap((el) => {
     const url = attr(el, 'href') === undefined ? undefined : absoluteUrl(attr(el, 'href')!, base);
@@ -272,6 +285,8 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     resources: [...new Set(resources)],
     imageCandidates: [...new Set(imageCandidates)],
     jsonLd,
+    markupTypes: [...new Set(elements.flatMap((el) => [...schemaNames(attr(el, 'itemtype')), ...schemaNames(attr(el, 'typeof'))]))],
+    meta: metaByName,
     openGraph: social('property', 'og:'),
     twitter: { ...social('property', 'twitter:'), ...social('name', 'twitter:') },
     text,

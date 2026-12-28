@@ -21,6 +21,7 @@ node dist/index.js --help
 | `crawl <url>` | Crawls a site and audits every page, plus broken links, redirects, orphans, exact and near duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
 | `plan <url>` | What to fix first: problems of the crawl, weighted by traffic (`--gsc`) and effort |
 | `links <url>` | Internal links to add, with their text: pages that mention the topic of another one without linking to it |
+| `schema <urls...>` | JSON-LD to add to pages, built from their own content, with the list of what is missing |
 | `lighthouse <urls...>` | Runs Lighthouse, lists every script with its weight and CPU time, and fails below `--min-performance`, `--min-seo`... or above `--max-js` |
 | `diff <before.json> <after.json>` | Compares two JSON reports: new and fixed problems, pages added or removed, changed titles, canonicals... |
 | `rules` | Lists every rule (`--json` for tools) |
@@ -60,6 +61,12 @@ seobear plan https://example.com --crawl crawl.json --gsc example.com --crux
 - Menus, existing links, headings and code are left out. A phrase that several pages could claim is never suggested.
 - Links from strong pages to weak ones come first. `--format json` lists every suggestion.
 - These are ideas to read again: a phrase may have another meaning in its sentence.
+
+### Structured data
+
+`audit` and `crawl` check the JSON-LD of each page, nested items included: properties that Google requires for its rich results, and the format of dates, prices, ratings and URLs.
+
+`schema` writes the JSON-LD that a page lacks: product, article, breadcrumb, organization. It only uses what the page says: a missing or unusable value is listed, never guessed. Read the result again before you paste it. Nothing is proposed for pages in noindex or with another canonical, nor before an invalid block is repaired.
 
 ### JavaScript sites
 

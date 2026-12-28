@@ -2,6 +2,7 @@ import type { Config, Thresholds } from '../core/config';
 import { toFindings } from '../core/report';
 import type { Finding, RuleMeta, RuleOutput } from '../core/types';
 import type { Page } from './parse';
+import { invalidValues, missingProperties } from './schema';
 
 export interface PageRule extends RuleMeta {
   /** `any` also runs on error pages and non-HTML files. */
@@ -17,20 +18,6 @@ const GENERIC_ANCHORS = new Set([
   'click here', 'here', 'read more', 'more', 'learn more', 'link', 'this page',
   'cliquez ici', 'ici', 'lire la suite', 'en savoir plus', 'plus', 'voir plus', 'lien',
 ]);
-
-/** Properties Google requires for rich results; a nested array means "at least one of". */
-const REQUIRED_PROPERTIES: Record<string, (string | string[])[]> = {
-  Product: ['name', ['offers', 'review', 'aggregateRating']],
-  BreadcrumbList: ['itemListElement'],
-  FAQPage: ['mainEntity'],
-  Event: ['name', 'startDate', 'location'],
-  Recipe: ['name', 'image'],
-  LocalBusiness: ['name', 'address'],
-  JobPosting: ['title', 'description', 'datePosted', 'hiringOrganization'],
-  VideoObject: ['name', 'thumbnailUrl', 'uploadDate'],
-};
-
-const typesOf = (item: Record<string, unknown>): string[] => [item['@type']].flat().filter((t) => typeof t === 'string');
 
 const languages = new Intl.DisplayNames('en', { type: 'language', fallback: 'none' });
 const regions = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
@@ -300,17 +287,17 @@ export const PAGE_RULES: PageRule[] = [
   {
     id: 'jsonld-properties', severity: 'warning', category: 'structured-data',
     description: 'Structured data must contain the properties required for rich results',
-    check: (p) =>
-      list('structured data item(s) with missing properties', p.jsonLd.flatMap((j) => j.items).flatMap((item) =>
-        typesOf(item).flatMap((type) => {
-          const missing = (Object.hasOwn(REQUIRED_PROPERTIES, type) ? REQUIRED_PROPERTIES[type] : []).filter((prop) => ![prop].flat().some((name) => item[name]));
-          return missing.length ? [`${type}: ${missing.map((m) => [m].flat().join(' or ')).join(', ')}`] : [];
-        }))),
+    check: (p) => list('structured data item(s) with missing properties', missingProperties(p.jsonLd.flatMap((j) => j.items))),
+  },
+  {
+    id: 'jsonld-values', severity: 'warning', category: 'structured-data',
+    description: 'Dates, URLs, prices and ratings of structured data must have a valid format',
+    check: (p) => list('invalid value(s) in structured data', invalidValues(p.jsonLd.flatMap((j) => j.items))),
   },
   {
     id: 'jsonld-missing', severity: 'info', category: 'structured-data',
     description: 'The page has no structured data',
-    check: (p) => (p.jsonLd.length ? undefined : 'No JSON-LD structured data'),
+    check: (p) => (p.jsonLd.length || p.markupTypes.length ? undefined : 'No structured data'),
   },
   {
     id: 'open-graph', severity: 'info', category: 'structured-data',
