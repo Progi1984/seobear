@@ -12,6 +12,7 @@ export const paint = (color: Color, text: string, stream: NodeJS.WriteStream = p
 
 export const ok = (msg: string) => console.log(`${paint('green', '[OK]')} ${msg}`);
 export const ko = (msg: string) => console.error(`${paint('red', '[KO]', process.stderr)} ${msg}`);
+export const warn = (msg: string) => console.error(`${paint('yellow', '[WARNING]', process.stderr)} ${msg}`);
 export const err = (msg: string) => console.error(`${paint('red', '[ERROR]', process.stderr)} ${msg}`);
 
 /** Page content is untrusted: keep control characters away from terminals and XML. */

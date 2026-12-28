@@ -104,8 +104,13 @@ export const PAGE_RULES: PageRule[] = [
   },
   {
     id: 'meta-refresh', severity: 'warning', category: 'indexing',
-    description: 'Use HTTP redirects rather than meta refresh',
-    check: (p) => (p.metaRefresh ? `Meta refresh: ${p.metaRefresh}` : undefined),
+    description: 'Use HTTP redirects rather than meta refresh or JavaScript',
+    check: (p) => {
+      // Followed by the browser of --render: this is the page after the redirect.
+      const hop = p.redirects.find((h) => h.status < 300);
+      if (hop) return `${hop.url} redirects here with JavaScript or a meta refresh`;
+      return p.metaRefresh ? `Meta refresh: ${p.metaRefresh}` : undefined;
+    },
   },
   {
     id: 'url-format', severity: 'info', category: 'indexing',
@@ -187,6 +192,11 @@ export const PAGE_RULES: PageRule[] = [
     id: 'thin-content', severity: 'warning', category: 'content',
     description: 'The page has little text',
     check: (p, t) => (p.wordCount < t.minWords ? `${p.wordCount} words (expected at least ${t.minWords})` : undefined),
+  },
+  {
+    id: 'render-failed', severity: 'warning', category: 'content',
+    description: 'Browsers must be able to run the JavaScript of the page (--render)',
+    check: (p) => (p.renderError ? `Read without JavaScript: ${p.renderError}` : undefined),
   },
   {
     id: 'js-content', severity: 'warning', category: 'content',

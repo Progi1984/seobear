@@ -57,6 +57,8 @@ export interface Page {
   contentHash: string;
   /** Words before JavaScript ran, when the page was rendered in a browser. */
   rawWordCount?: number;
+  /** Why the browser could not render the page: this is then the HTML sent by the server. */
+  renderError?: string;
 }
 
 const clean = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();

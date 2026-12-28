@@ -77,8 +77,11 @@ export function readBaseline(file: string): Report {
 export const pageRows = (report: Report): PageRow[] =>
   Array.isArray(report.data?.pages) ? report.data.pages.filter((page) => typeof (page as PageRow | null)?.url === 'string') : [];
 
+/** They only read the pages they are given: a missing one was not asked for. */
+const readsList = (report: Report) => ['audit', 'lighthouse'].includes(report.command);
+
 /** Every page of the site was read: a missing one no longer exists. */
-export const isComplete = (report: Report) => report.command !== 'audit' && report.data?.truncated !== true;
+export const isComplete = (report: Report) => !readsList(report) && report.data?.truncated !== true;
 
 /** Origin of the site: `example.com` may redirect to `www.example.com`. */
 function originOf(report: Report): string | undefined {
@@ -206,7 +209,7 @@ export function compareReports(before: Report, after: Report): Comparison {
       if (f.rule !== 'http-status' && (status >= 500 || [401, 403, 429].includes(status))) return false;
       return f.rule !== 'orphan-page' || isComplete(after);
     }
-    if (!pages.size || after.command === 'audit') return false;
+    if (!pages.size || readsList(after)) return false;
     return isComplete(after) || ['', '/', '/robots.txt', '/llms.txt'].includes(url);
   };
   for (const finding of before.findings) {

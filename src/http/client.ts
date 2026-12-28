@@ -22,6 +22,8 @@ export interface HttpResult {
   /** Target of a redirect that `follow` refused: the result is then the redirect itself. */
   refusedRedirect?: string;
   redirects: Hop[];
+  /** Cookies to send back to this URL, as in a Cookie header. */
+  cookies?: string;
   timeMs: number;
 }
 
@@ -181,6 +183,7 @@ export class HttpClient {
         truncated,
         ...(refusedRedirect ? { refusedRedirect } : {}),
         redirects,
+        ...(jar.header(url) ? { cookies: jar.header(url) } : {}),
         timeMs: Date.now() - startedAt,
       };
     }

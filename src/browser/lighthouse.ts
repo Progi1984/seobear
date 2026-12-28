@@ -5,10 +5,12 @@ import type { Config } from '../core/config';
 import { createReport, toFindings } from '../core/report';
 import type { Finding, Report, RuleMeta } from '../core/types';
 import { UsageError } from '../utils/target';
+import { findPlaywright } from './playwright';
 
 export const LIGHTHOUSE_RULES: RuleMeta[] = [
   { id: 'lighthouse-score', severity: 'error', category: 'performance', description: 'Lighthouse scores must reach the minimum requested' },
   { id: 'lighthouse-vitals', severity: 'warning', category: 'performance', description: 'Lab metrics should be in the "good" range' },
+  { id: 'lighthouse-redirect', severity: 'warning', category: 'performance', description: 'Lighthouse must measure the page requested, not another one' },
   { id: 'lighthouse-audit', severity: 'info', category: 'performance', description: 'Improvements suggested by Lighthouse' },
 ];
 
@@ -31,19 +33,27 @@ interface LighthouseResult {
 
 export interface LighthouseOptions {
   runs: number;
+  /** For each run. */
+  timeoutMs: number;
   desktop: boolean;
   minimum: Partial<Record<Category, number>>;
 }
 
-function findLighthouse(): string {
-  const name = process.platform === 'win32' ? 'lighthouse.cmd' : 'lighthouse';
-  const candidates: string[] = [];
+/** Program and first arguments. On Windows, commands only run through a shell, which would interpret the "&" of URLs. */
+function findLighthouse(): string[] {
+  const script = join('node_modules', 'lighthouse', 'cli', 'index.js');
+  const parents: string[] = [];
   for (let dir = process.cwd(); ; dir = dirname(dir)) {
-    candidates.push(join(dir, 'node_modules', '.bin', name));
+    parents.push(dir);
     if (dir === dirname(dir)) break;
   }
-  candidates.push(...(process.env.PATH ?? '').split(delimiter).map((dir) => join(dir, name)));
-  const found = candidates.find(existsSync);
+  const folders = (process.env.PATH ?? '').split(delimiter).filter(Boolean);
+  const candidates = [
+    ...parents.flatMap((dir) => [[process.execPath, join(dir, script)], [join(dir, 'node_modules', '.bin', 'lighthouse')]]),
+    // On Windows, global packages are next to their commands.
+    ...folders.flatMap((dir) => [[process.execPath, join(dir, script)], [join(dir, 'lighthouse')]]),
+  ].filter((command) => command.length > 1 || process.platform !== 'win32');
+  const found = candidates.find((command) => existsSync(command[command.length - 1]));
   if (!found) throw new UsageError('Lighthouse is not installed: npm install lighthouse');
   return found;
 }
@@ -51,31 +61,46 @@ function findLighthouse(): string {
 async function chromePath(): Promise<string | undefined> {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
   try {
-    const path = (await import('playwright')).chromium.executablePath();
-    return existsSync(path) ? path : undefined;
+    const path = (await findPlaywright())?.chromium.executablePath();
+    return path && existsSync(path) ? path : undefined;
   } catch {
     return undefined;
   }
 }
 
-async function runOnce(binary: string, url: string, desktop: boolean, chrome?: string): Promise<LighthouseResult> {
+async function runOnce([program, ...first]: string[], url: string, { desktop, timeoutMs }: LighthouseOptions, chrome?: string): Promise<LighthouseResult> {
   const args = [
-    url, '--output=json', '--output-path=stdout', '--quiet', `--only-categories=${CATEGORIES.join(',')}`,
+    ...first, url, '--output=json', '--output-path=stdout', '--quiet', `--only-categories=${CATEGORIES.join(',')}`,
     `--chrome-flags=--headless=new${process.env.CI ? ' --no-sandbox' : ''}`,
     ...(desktop ? ['--preset=desktop'] : []),
   ];
   const { code, stdout, stderr } = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
-    const child = spawn(binary, args, {
+    const child = spawn(program, args, {
       env: { ...process.env, ...(chrome ? { CHROME_PATH: chrome } : {}) },
-      shell: process.platform === 'win32',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
     let stderr = '';
+    // Lighthouse closes Chrome when it is interrupted, not when it is killed.
+    let kill: NodeJS.Timeout | undefined;
+    const timer = setTimeout(() => {
+      stderr += `\nNo result after ${timeoutMs} ms`;
+      child.kill('SIGINT');
+      kill = setTimeout(() => child.kill('SIGKILL'), 5000);
+    }, timeoutMs);
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk) => (stdout += chunk));
     child.stderr.on('data', (chunk) => (stderr += chunk));
-    child.on('error', reject);
-    child.on('close', (code) => resolve({ code, stdout, stderr }));
+    const stopTimers = () => [timer, kill].forEach(clearTimeout);
+    child.on('error', (error) => {
+      stopTimers();
+      reject(error);
+    });
+    child.on('close', (code) => {
+      stopTimers();
+      resolve({ code, stdout, stderr });
+    });
   });
   let result: LighthouseResult;
   try {
@@ -89,32 +114,65 @@ async function runOnce(binary: string, url: string, desktop: boolean, chrome?: s
   return result;
 }
 
-const score = (result: LighthouseResult, category: Category) => Math.round((result.categories[category]?.score ?? 0) * 100);
+/** Null when Lighthouse could not compute it: this is not a zero. */
+function score(result: LighthouseResult, category: Category): number | null {
+  const value = result.categories[category]?.score;
+  return typeof value === 'number' ? Math.round(value * 100) : null;
+}
 
 /** Lab results vary: keep the run with the median performance score. */
-export const medianRun = (runs: LighthouseResult[]) =>
-  [...runs].sort((a, b) => score(a, 'performance') - score(b, 'performance'))[Math.floor((runs.length - 1) / 2)];
+export function medianRun(runs: LighthouseResult[]): LighthouseResult {
+  const scored = runs.filter((run) => score(run, 'performance') !== null);
+  const usable = scored.length ? scored : runs;
+  return [...usable].sort((a, b) => (score(a, 'performance') ?? 0) - (score(b, 'performance') ?? 0))[Math.floor((usable.length - 1) / 2)];
+}
 
-export async function lighthouse(urls: URL[], options: LighthouseOptions, config: Config): Promise<Report> {
-  const binary = findLighthouse();
+/** Address without its host: going to HTTPS or to www is not another page. */
+const pathOf = (url: string) => (URL.canParse(url) ? new URL(url).pathname.replace(/\/$/, '') + new URL(url).search : url);
+
+export interface LighthouseOutcome {
+  report: Report;
+  /** Pages that could not be measured. */
+  failures: string[];
+}
+
+export async function lighthouse(urls: URL[], options: LighthouseOptions, config: Config): Promise<LighthouseOutcome> {
+  const command = findLighthouse();
   const chrome = await chromePath();
-  const [scoreRule, vitalsRule, auditRule] = LIGHTHOUSE_RULES;
+  const [scoreRule, vitalsRule, redirectRule, auditRule] = LIGHTHOUSE_RULES;
   const findings: Finding[] = [];
   const pages: Record<string, unknown>[] = [];
+  const failures: string[] = [];
 
   for (const { href: url } of urls) {
     const runs: LighthouseResult[] = [];
     // One at a time: parallel runs would distort each other.
-    for (let i = 0; i < options.runs; i++) runs.push(await runOnce(binary, url, options.desktop, chrome));
-    const result = medianRun(runs);
-
-    const scores = Object.fromEntries(CATEGORIES.map((c) => [c, score(result, c)])) as Record<Category, number>;
-    for (const category of CATEGORIES) {
-      const minimum = options.minimum[category];
-      if (minimum !== undefined && scores[category] < minimum) {
-        findings.push(...toFindings(scoreRule, `${category} score is ${scores[category]} (minimum ${minimum})`, url, config));
+    let problem = '';
+    for (let i = 0; i < options.runs; i++) {
+      try {
+        runs.push(await runOnce(command, url, options, chrome));
+      } catch (error) {
+        problem = (error as Error).message;
+        // A page that never works would take the time of every run.
+        if (!runs.length) break;
       }
     }
+    if (!runs.length) {
+      failures.push(problem);
+      continue;
+    }
+    const result = medianRun(runs);
+
+    const scores = Object.fromEntries(CATEGORIES.map((c) => [c, score(result, c)])) as Record<Category, number | null>;
+    for (const category of CATEGORIES) {
+      const minimum = options.minimum[category];
+      const value = scores[category];
+      if (minimum === undefined) continue;
+      if (value === null) failures.push(`Lighthouse could not compute the ${category} score of ${url}`);
+      else if (value < minimum) findings.push(...toFindings(scoreRule, `${category} score is ${value} (minimum ${minimum})`, url, config));
+    }
+    const measured = result.finalDisplayedUrl ?? url;
+    if (pathOf(measured) !== pathOf(url)) findings.push(...toFindings(redirectRule, `Lighthouse measured another page: ${measured}`, url, config));
     const vitals: Record<string, number> = {};
     for (const [id, { label, good, unit }] of Object.entries(VITALS)) {
       const value = result.audits[id]?.numericValue;
@@ -135,14 +193,15 @@ export async function lighthouse(urls: URL[], options: LighthouseOptions, config
       const details = [...new Set(improvements)];
       findings.push(...toFindings(auditRule, { message: `${details.length} possible improvement(s)`, details }, url, config));
     }
-    pages.push({ url, scores, vitals, runs: runs.length });
+    pages.push({ url, measured, scores, vitals, runs: runs.length });
   }
 
   const stats = Object.fromEntries(
     pages.map(({ url, scores }) => [
       String(url),
-      CATEGORIES.map((c) => `${c} ${(scores as Record<Category, number>)[c]}`).join(', '),
+      CATEGORIES.map((c) => `${c} ${(scores as Record<Category, number | null>)[c] ?? 'not computed'}`).join(', '),
     ]),
   );
-  return createReport({ command: 'lighthouse', target: urls.map((u) => u.href).join(', '), findings, stats, data: { pages } }, config);
+  const report = createReport({ command: 'lighthouse', target: urls.map((u) => u.href).join(', '), findings, stats, data: { pages } }, config);
+  return { report, failures };
 }
