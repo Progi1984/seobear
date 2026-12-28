@@ -19,6 +19,7 @@ node dist/index.js --help
 | `doctor:www <domain>` | www and non-www must end on a single host (`--prefer www\|apex\|any`) |
 | `audit <urls...>` | Audits pages: indexing, content, links, images, structured data, hreflang, performance, security |
 | `crawl <url>` | Crawls a site and audits every page, plus broken links, redirects, orphans, duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
+| `plan <url>` | What to fix first: problems of the crawl, weighted by traffic (`--gsc`) and effort |
 | `lighthouse <urls...>` | Runs Lighthouse, lists every script with its weight and CPU time, and fails below `--min-performance`, `--min-seo`... or above `--max-js` |
 | `diff <before.json> <after.json>` | Compares two JSON reports: new and fixed problems, pages added or removed, changed titles, canonicals... |
 | `rules` | Lists every rule (`--json` for tools) |
@@ -36,6 +37,19 @@ seobear crawl https://example.com --max-pages 2000 --exclude '*/search*'
 - External links and images, scripts and stylesheets are checked; disable with `--no-external` and `--no-resources`.
 - The JSON report lists every page with its depth, incoming links and internal PageRank.
 - The health score is the share of internal URLs without error.
+
+### Action plan
+
+```sh
+seobear crawl https://example.com --format json --fail-on never > crawl.json
+seobear plan https://example.com --crawl crawl.json --gsc example.com --crux
+```
+
+- The priority combines severity, the share of the site concerned and the work needed. It is relative: the first action always has 100, even when it is a detail.
+- With `--gsc`, pages weigh what they bring in Google, and the plan adds titles that get few clicks and pages close to the first results. Pages that Google may no longer show, such as those in noindex, keep the weight of their internal links. The crawl of a preview is compared with the traffic of production, by path.
+- `--crux` reads the Core Web Vitals of the host that was crawled.
+- The exit code follows `--fail-on`, as for `crawl`: add `--fail-on never` to only read the plan.
+- Possible clicks are rough estimates, to compare actions rather than to forecast.
 
 ### JavaScript sites
 
