@@ -17,9 +17,13 @@ export async function audit(urls: URL[], config: Config, clientFor: (url: URL) =
   const pages = [];
   const unreachable: Finding[] = [];
   const failures: string[] = [];
+  /** Of the first URL, which may redirect to another host. */
+  let origin: string | undefined;
   for (const url of urls) {
     try {
-      pages.push(parsePage(await clientFor(url).request(url.href)));
+      const page = parsePage(await clientFor(url).request(url.href));
+      pages.push(page);
+      if (url === urls[0]) origin = new URL(page.url).origin;
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
       const defect = siteDefect(error, url);
@@ -34,6 +38,7 @@ export async function audit(urls: URL[], config: Config, clientFor: (url: URL) =
       stats: { Pages: pages.length },
       findings: [...unreachable, ...pages.flatMap((page) => auditPage(page, config))],
       data: {
+        ...(origin ? { origin } : {}),
         pages: pages.map((p) => ({
           url: p.url,
           status: p.status,

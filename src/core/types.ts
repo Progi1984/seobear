@@ -32,6 +32,15 @@ export interface Report {
   data?: Record<string, unknown>;
 }
 
+/** Result of `diff`, in `data.pages`. */
+export interface PageChanges {
+  added: string[];
+  removed: string[];
+  changed: { page: string; field: string; before: string; after: string }[];
+  /** Pages that a partial crawl did not reach. */
+  notRead?: string[];
+}
+
 /** What a rule returns: nothing when the page passes. */
 export type Issue = { message: string; url?: string; details?: string[] };
 export type RuleOutput = Issue | Issue[] | string | undefined;

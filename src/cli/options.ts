@@ -1,5 +1,6 @@
 import { closeSync, existsSync, openSync, unlinkSync, writeFileSync } from 'node:fs';
 import { InvalidArgumentError, Option, type Command } from 'commander';
+import { applyBaseline, readBaseline } from '../core/baseline';
 import { loadConfig, type Config } from '../core/config';
 import { ALL_RULES, RULE_IDS } from '../core/registry';
 import { shouldFail } from '../core/report';
@@ -94,6 +95,7 @@ export interface ReportOptions {
   failOn?: FailOn;
   format: Format;
   report?: string[];
+  baseline?: string;
 }
 
 export const withReportOptions = (command: Command) =>
@@ -102,6 +104,9 @@ export const withReportOptions = (command: Command) =>
     .addOption(new Option('--fail-on <severity>', 'lowest severity that makes the command fail').choices(['error', 'warning', 'info', 'never']))
     .addOption(new Option('--format <format>', 'output format').choices(FORMATS).default('console'))
     .option('--report <format=file>', 'also write a report to a file (repeatable)', collect);
+
+export const withBaselineOption = (command: Command) =>
+  command.option('--baseline <file>', 'JSON report of a previous run: only report what is new');
 
 export function readConfig(options: Pick<ReportOptions, 'config' | 'failOn'>): Config {
   const config = loadConfig(options.config, RULE_IDS);
@@ -152,9 +157,11 @@ export function checkWritable(file: string): void {
 /** Call before a long command: a typo should not cost a full crawl. */
 export function validateReportOptions(options: ReportOptions): void {
   for (const { file } of parseReports(options.report)) checkWritable(file);
+  if (options.baseline) readBaseline(options.baseline);
 }
 
-export function publish(report: Report, options: ReportOptions, config: Config): void {
+export function publish(full: Report, options: ReportOptions, config: Config): void {
+  const report = options.baseline ? applyBaseline(full, readBaseline(options.baseline)) : full;
   // Printed first: nothing is lost if a file cannot be written.
   process.stdout.write(render(report, options.format, ALL_RULES));
   for (const { format, file } of parseReports(options.report)) {
