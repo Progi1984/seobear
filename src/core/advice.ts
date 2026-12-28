@@ -19,6 +19,7 @@ export const ADVICE: Record<string, { action: string; effort: 1 | 2 | 3 }> = {
   'duplicate-title': { action: 'Give each page its own title', effort: 2 },
   'duplicate-description': { action: 'Give each page its own meta description', effort: 2 },
   'duplicate-content': { action: 'Merge identical pages, or give them a common canonical', effort: 2 },
+  'near-duplicate': { action: 'Merge pages with almost the same text, or make them different', effort: 3 },
   'broken-link': { action: 'Fix or remove broken internal links', effort: 1 },
   'broken-external-link': { action: 'Fix or remove broken external links', effort: 1 },
   'broken-resource': { action: 'Restore missing images, scripts and stylesheets', effort: 1 },

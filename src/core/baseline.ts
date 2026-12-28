@@ -113,7 +113,7 @@ const BROKEN_RULES = new Set(['broken-link', 'broken-external-link', 'broken-res
 const brokenUrl = (detail: string) => /(https?:\/\/\S+)(?: "[^]*")?$/.exec(detail)?.[1] ?? detail;
 
 /** Their findings are groups of pages, in the order in which the server answered. */
-const GROUP_RULES = new Set(['duplicate-title', 'duplicate-description', 'duplicate-content']);
+const GROUP_RULES = new Set(['duplicate-title', 'duplicate-description', 'duplicate-content', 'near-duplicate']);
 
 /** "6 image(s) without alt": identical elements are only listed once. */
 const countIn = (finding: Finding) => (finding.details ? Number(/^\d+(?= )/.exec(finding.message)?.[0] ?? 0) : 0);
@@ -127,7 +127,8 @@ export function compareReports(before: Report, after: Report): Comparison {
     return f.details.map((d) => `${base} ${withoutMeasures(strip(BROKEN_RULES.has(f.rule) ? brokenUrl(d) : d))}`);
   };
   const isGroup = (f: Finding) => GROUP_RULES.has(f.rule) && Boolean(f.details?.length);
-  const memberOf = (detail: string) => strip(detail);
+  // near-duplicate: "/page (87%)" or "/page (87% of the shorter one)".
+  const memberOf = (detail: string) => strip(detail).replace(/ \(\d+%[^)]*\)$/, '');
   const membersOf = (f: Finding) => new Set([f.url, ...(f.details ?? [])].map(memberOf));
 
   /** Finds the group that shares the most pages with another one: two at least. */
@@ -180,6 +181,7 @@ export function compareReports(before: Report, after: Report): Comparison {
       const group = oldGroup(finding);
       isKnown = group !== undefined;
       fresh = details.filter((d) => !group?.has(memberOf(d)));
+      more = group?.has(memberOf(finding.url)) ? 0 : 1;
     } else {
       const keys = keysOf(finding);
       isKnown = keys.some((key) => knownKeys.has(key));
