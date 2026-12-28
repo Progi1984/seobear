@@ -1,29 +1,48 @@
 {
   "name": "seobear",
   "version": "1.0.0",
-  "description": "SEO analysis CLI script",
+  "description": "SEO audit CLI for the terminal and CI",
   "main": "dist/index.js",
   "bin": {
     "seobear": "./dist/index.js"
   },
   "scripts": {
     "start": "ts-node index.ts",
-    "build": "tsc",
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
     "test": "playwright test",
+    "prepack": "npm run build",
     "doctor:https": "ts-node index.ts doctor:https",
     "doctor:www": "ts-node index.ts doctor:www"
   },
-  "keywords": [],
+  "keywords": [
+    "seo",
+    "audit",
+    "cli",
+    "ci",
+    "crawler"
+  ],
   "author": "Franck Lefevre",
   "license": "MIT",
   "dependencies": {
     "commander": "^14.0.3",
-    "playwright": "^1.61.0"
+    "undici": "^7.30.5"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.0",
     "@types/node": "^25.9.3",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Progi1984/seobear.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.18.1"
   }
 }
