@@ -22,6 +22,11 @@ test('rejects mistakes with a clear message', () => {
   expect(() => load({ rules: { titel: 'off' } })).toThrow('unknown rule "titel"');
   expect(() => load({ rules: { csp: 'fatal' } })).toThrow('off, error, warning or info');
   expect(() => load({ thresholds: { titleMax: '3' } })).toThrow('positive number');
+  expect(() => load({ thresholds: { constructor: 3 } })).toThrow('unknown threshold');
+  for (const entry of [{}, 'csp', { rule: 'csp', urls: 'https://a.com/*' }, { rule: 'csp', url: 5 }]) {
+    expect(() => load({ ignore: [entry] })).toThrow('each ignore entry needs');
+  }
+  expect(() => load({ ignore: [{ rule: 'cps' }] })).toThrow('unknown rule "cps"');
   expect(() => load({ headers: { a: '${SEOBEAR_UNSET}' } })).toThrow('SEOBEAR_UNSET is not set');
   expect(() => loadConfig('nope.json', RULE_IDS)).toThrow('not found');
 });

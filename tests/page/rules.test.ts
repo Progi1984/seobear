@@ -74,3 +74,28 @@ test('hreflang codes', () => {
   for (const code of ['fr', 'en-GB', 'x-default', 'zh-Hant-TW', 'pt-br']) expect(isValidHreflang(code), code).toBe(true);
   for (const code of ['en-UK', 'fr_FR', 'xx', 'en-ZZZ', '']) expect(isValidHreflang(code), code).toBe(false);
 });
+
+test('equivalent canonical URLs are not a conflict', () => {
+  const headers = { link: '<https://example.com/>; rel="canonical"' };
+  expect(rulesFor('<link rel="canonical" href="https://example.com">', { headers })).not.toContain('canonical-multiple');
+  expect(rulesFor('<link rel="canonical" href="https://example.com/a">', { headers })).toContain('canonical-multiple');
+});
+
+test('the first canonical URL is the one that counts', () => {
+  const page = pageFrom('<link rel="canonical" href="/a"><link rel="canonical" href="/b"><link rel="canonical" href="https://example.com/a">');
+  expect(page.canonicals).toEqual(['/a', '/b']);
+});
+
+test('mixed content is found wherever a browser loads it', () => {
+  for (const html of ['<img src="/a" alt="" srcset="http://x.com/a 2x">', '<object data="http://x.com/a"></object>', '<embed src="http://x.com/a">', '<video poster="http://x.com/a"></video>']) {
+    expect(rulesFor(html), html).toContain('mixed-content');
+  }
+});
+
+test('hreflang without address is invalid', () => {
+  expect(rulesFor('<link rel="alternate" hreflang="fr">')).toEqual(expect.arrayContaining(['hreflang-invalid', 'hreflang-self']));
+});
+
+test('structured data types cannot be names of JavaScript', () => {
+  expect(rulesFor('<script type="application/ld+json">{"@type":"constructor"}</script>')).not.toContain('jsonld-properties');
+});

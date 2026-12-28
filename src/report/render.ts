@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Finding, Report, RuleMeta, Severity } from '../core/types';
 import { paint, type Color } from '../utils/output';
+import { bareHost } from '../utils/target';
 
 export const FORMATS = ['console', 'json', 'junit', 'sarif', 'markdown', 'html', 'csv'] as const;
 export type Format = (typeof FORMATS)[number];
@@ -9,7 +10,7 @@ const MAX_DETAILS = 10;
 const MAX_URLS = 5;
 
 /** Page content is untrusted: keep control characters away from terminals and XML. */
-const safe = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ');
+const safe = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f\ufffe\uffff\p{Cs}]+/gu, ' ');
 const xml = (text: string) =>
   safe(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -72,10 +73,13 @@ function renderJunit(report: Report): string {
 function renderSarif(report: Report, rules: RuleMeta[]): string {
   const used = rules.filter((rule) => report.findings.some((f) => f.rule === rule.id));
   // Code scanning only accepts relative paths, so pages are located by their path.
+  // The main site keeps no host, to compare a preview with production.
+  const main = URL.canParse(report.target.split(', ')[0]) ? bareHost(new URL(report.target.split(', ')[0]).host) : '';
   const path = (url: string) => {
     try {
-      const { pathname, search } = new URL(url);
-      return `${pathname}${search}`.replace(/^\/+/, '') || 'index';
+      const { host, pathname, search } = new URL(url);
+      const local = `${pathname}${search}`.replace(/^\/+/, '') || 'index';
+      return bareHost(host) === main ? local : `${host.replace(':', '_')}/${local}`;
     } catch {
       return 'index';
     }
@@ -163,14 +167,18 @@ export function csvCell(value: string | number): string {
 }
 
 function renderCsv(report: Report): string {
-  const rows = report.findings.map((f) => [f.severity, f.category, f.rule, f.url, f.message, (f.details ?? []).join('\n')]);
+  const rows = report.findings.map((f) => [f.severity, f.category, f.rule, f.url, f.message, f.details ?? []].map((v) => [v].flat().map(safe).join('\n')));
   return [['severity', 'category', 'rule', 'url', 'message', 'details'], ...rows].map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
 }
+
+/** JSON.stringify leaves some control characters as they are: terminals would obey them. */
+const toJson = (value: unknown) =>
+  JSON.stringify(value, null, 2).replace(/[\u007f-\u009f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) + '\n';
 
 export function render(report: Report, format: Format, rules: RuleMeta[]): string {
   switch (format) {
     case 'console': return renderConsole(report);
-    case 'json': return JSON.stringify(report, null, 2) + '\n';
+    case 'json': return toJson(report);
     case 'junit': return renderJunit(report);
     case 'sarif': return renderSarif(report, rules) + '\n';
     case 'markdown': return renderMarkdown(report);

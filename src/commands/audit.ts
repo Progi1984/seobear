@@ -1,20 +1,38 @@
 import type { Config } from '../core/config';
-import { createReport } from '../core/report';
-import type { Report } from '../core/types';
-import type { HttpClient } from '../http/client';
+import { createReport, toFindings } from '../core/report';
+import type { Finding, Report } from '../core/types';
+import { HttpError, type HttpClient } from '../http/client';
 import { parsePage } from '../page/parse';
-import { auditPage } from '../page/rules';
+import { auditPage, UNREACHABLE } from '../page/rules';
+import { siteDefect } from './doctorHttps';
+
+export interface AuditResult {
+  report: Report;
+  /** Pages that could not be checked, for a reason that is not a fault of the site. */
+  failures: string[];
+}
 
 /** Audits individual pages, without crawling. */
-export async function audit(urls: URL[], config: Config, clientFor: (url: URL) => HttpClient): Promise<Report> {
+export async function audit(urls: URL[], config: Config, clientFor: (url: URL) => HttpClient): Promise<AuditResult> {
   const pages = [];
-  for (const url of urls) pages.push(parsePage(await clientFor(url).request(url.href)));
-  return createReport(
+  const unreachable: Finding[] = [];
+  const failures: string[] = [];
+  for (const url of urls) {
+    try {
+      pages.push(parsePage(await clientFor(url).request(url.href)));
+    } catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+      const defect = siteDefect(error, url);
+      if (!defect) failures.push(error.message);
+      unreachable.push(...toFindings(UNREACHABLE, defect ?? error.message, url.href, config));
+    }
+  }
+  const report = createReport(
     {
       command: 'audit',
       target: urls.map((u) => u.href).join(', '),
       stats: { Pages: pages.length },
-      findings: pages.flatMap((page) => auditPage(page, config)),
+      findings: [...unreachable, ...pages.flatMap((page) => auditPage(page, config))],
       data: {
         pages: pages.map((p) => ({
           url: p.url,
@@ -32,4 +50,5 @@ export async function audit(urls: URL[], config: Config, clientFor: (url: URL) =
     },
     config,
   );
+  return { report, failures };
 }

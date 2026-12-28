@@ -28,6 +28,9 @@ test('reads robots directives by agent', () => {
   expect(robotsDirectives('otherbot: noindex, nofollow').size).toBe(0);
   expect(robotsDirectives('max-image-preview: large, noindex').has('noindex')).toBe(true);
   expect(pageFrom('', { headers: { 'x-robots-tag': 'noindex' } }).noindex).toBe(true);
+  // One header per line.
+  expect(pageFrom('', { headers: { 'x-robots-tag': 'otherbot: nofollow\nnoindex' } }).noindex).toBe(true);
+  expect(pageFrom('', { headers: { 'x-robots-tag': 'otherbot: nofollow, noindex' } }).noindex).toBe(false);
 });
 
 test('flattens JSON-LD graphs and reports syntax errors', () => {
@@ -49,4 +52,22 @@ test('decodes legacy encodings', () => {
 test('survives deeply nested documents', () => {
   const page = pageFrom(`${'<div>'.repeat(50_000)}deep`);
   expect(page.text).toBe('deep');
+});
+
+test('reads the name of icon links', () => {
+  const page = pageFrom(`<span id="cart">Your cart</span>
+    <a href="/1"><svg><title>Home</title><path/></svg></a><a href="/2"><svg aria-label="Search"></svg></a>
+    <a href="/3" aria-labelledby="cart"><i></i></a><a href="/4"><svg></svg></a>`);
+  expect(page.links.map((l) => l.text)).toEqual(['Home', 'Search', 'Your cart', '']);
+});
+
+test('does not read a missing address as the page itself', () => {
+  const page = pageFrom('<link rel="alternate" hreflang="fr"><link rel="alternate" hreflang="de" href=" "><img alt="">');
+  expect(page.hreflangs.map((h) => h.url)).toEqual(['', '']);
+  expect(page.images[0].src).toBe('');
+});
+
+test('lists the images of srcset', () => {
+  const page = pageFrom('<img src="/a" srcset="/b 1x, https://x.com/c,w_2.png 2x,/d"><picture><source srcset="/e"></picture>');
+  expect(page.imageCandidates).toEqual(['https://example.com/b', 'https://x.com/c,w_2.png', 'https://example.com/d', 'https://example.com/e']);
 });

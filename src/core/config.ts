@@ -81,7 +81,7 @@ export function loadConfig(file: string | undefined, knownRules: ReadonlySet<str
   if (raw.thresholds !== undefined) {
     if (!isObject(raw.thresholds)) return fail('thresholds must be an object');
     for (const [key, value] of Object.entries(raw.thresholds)) {
-      if (!(key in DEFAULT_THRESHOLDS)) return fail(`unknown threshold "${key}"`);
+      if (!Object.hasOwn(DEFAULT_THRESHOLDS, key)) return fail(`unknown threshold "${key}"`);
       if (typeof value !== 'number' || value < 0) return fail(`threshold "${key}" must be a positive number`);
       config.thresholds[key as keyof Thresholds] = value;
     }
@@ -89,9 +89,12 @@ export function loadConfig(file: string | undefined, knownRules: ReadonlySet<str
   if (raw.ignore !== undefined) {
     if (!Array.isArray(raw.ignore)) return fail('ignore must be an array');
     for (const entry of raw.ignore) {
-      if (!isObject(entry) || (typeof entry.rule !== 'string' && typeof entry.url !== 'string')) {
-        return fail('each ignore entry needs a "rule" and/or a "url"');
+      // Strict: an entry read partly would hide more than what was asked.
+      const fields = isObject(entry) ? Object.entries(entry) : [];
+      if (!fields.length || fields.some(([key, value]) => !['rule', 'url'].includes(key) || typeof value !== 'string')) {
+        return fail(`each ignore entry needs a "rule" and/or a "url", and nothing else: ${JSON.stringify(entry)}`);
       }
+      if (entry.rule !== undefined && !knownRules.has(entry.rule)) return fail(`ignore: unknown rule "${entry.rule}" (see "seobear rules")`);
       config.ignore.push(entry as { rule?: string; url?: string });
     }
   }

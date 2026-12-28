@@ -2,10 +2,12 @@ import { Command, CommanderError, Option } from 'commander';
 import { audit } from '../commands/audit';
 import { checkHttpsRedirect, type DoctorResult } from '../commands/doctorHttps';
 import { checkWwwRedirect, type WwwPreference } from '../commands/doctorWww';
+import type { Config } from '../core/config';
 import { ALL_RULES } from '../core/registry';
+import type { Report } from '../core/types';
 import { EXIT_ERROR, EXIT_FAILED, EXIT_OK } from '../utils/exitCodes';
 import { err, ko, ok } from '../utils/output';
-import { parseTarget } from '../utils/target';
+import { credentialScope, parseTarget } from '../utils/target';
 import { VERSION } from '../utils/version';
 import {
   createClient,
@@ -18,6 +20,12 @@ import {
   type ReportOptions,
 } from './options';
 
+/** The redirects to check go through both hosts: www and non-www. */
+function doctorClient(domain: string, options: NetworkOptions) {
+  const target = parseTarget(domain);
+  return createClient(options, target, undefined, credentialScope(target, { withWww: true }));
+}
+
 function reportDoctor(domain: string, result: DoctorResult): void {
   if (result.success) {
     ok(`${domain} - ${result.message}`);
@@ -27,6 +35,13 @@ function reportDoctor(domain: string, result: DoctorResult): void {
   }
 }
 
+/** A page that could not be checked makes the audit incomplete: this wins over its findings. */
+function publishAudit(report: Report, failures: string[], options: ReportOptions, config: Config): void {
+  publish(report, options, config);
+  failures.forEach(err);
+  if (failures.length) process.exitCode = EXIT_ERROR;
+}
+
 export function buildProgram(): Command {
   const program = new Command();
   program.name('seobear').description('SEO audit CLI for the terminal and CI').version(VERSION).exitOverride();
@@ -34,7 +49,7 @@ export function buildProgram(): Command {
   withNetworkOptions(
     program.command('doctor:https <domain>').description('Check that HTTP redirects to HTTPS'),
   ).action(async (domain: string, options: NetworkOptions) => {
-    reportDoctor(domain, await checkHttpsRedirect(domain, createClient(options, parseTarget(domain).host)));
+    reportDoctor(domain, await checkHttpsRedirect(domain, doctorClient(domain, options)));
   });
 
   withNetworkOptions(
@@ -43,8 +58,7 @@ export function buildProgram(): Command {
       .description('Check that www and non-www end on a single host')
       .addOption(new Option('--prefer <host>', 'host expected').choices(['any', 'www', 'apex']).default('any')),
   ).action(async (domain: string, options: NetworkOptions & { prefer: WwwPreference }) => {
-    const client = createClient(options, parseTarget(domain).host);
-    reportDoctor(domain, await checkWwwRedirect(domain, options.prefer, client));
+    reportDoctor(domain, await checkWwwRedirect(domain, options.prefer, doctorClient(domain, options)));
   });
 
   withReportOptions(
@@ -53,7 +67,8 @@ export function buildProgram(): Command {
     validateReportOptions(options);
     const config = readConfig(options);
     const urls = inputs.map((input) => parseTarget(input));
-    publish(await audit(urls, config, (url) => createClient(options, url.host, config)), options, config);
+    const { report, failures } = await audit(urls, config, (url) => createClient(options, url, config));
+    publishAudit(report, failures, options, config);
   });
 
   program

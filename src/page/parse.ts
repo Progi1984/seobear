@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Hop, HttpResult } from '../http/client';
-import { attr, descendants, parseHtml, textOf, type Element } from './dom';
+import { attr, descendants, iconLabel, parseHtml, textOf, type Element } from './dom';
 
 export interface Link {
   url: string;
@@ -45,6 +45,8 @@ export interface Page {
   images: Image[];
   /** Scripts, stylesheets, frames and media loaded by the page. */
   resources: string[];
+  /** Images listed in srcset: the browser loads one of them. */
+  imageCandidates: string[];
   jsonLd: JsonLd[];
   openGraph: Record<string, string>;
   twitter: Record<string, string>;
@@ -121,6 +123,9 @@ function parseJsonLd(raw: string): JsonLd {
   }
 }
 
+/** URLs of a srcset attribute: `a.png 1x, b.png 2x`. */
+const srcsetUrls = (srcset: string) => [...srcset.matchAll(/([^\s,](?:\S*[^\s,])?)(?:\s+[^,]*)?(?:,|$)/g)].map((m) => m[1]);
+
 /** Extracts everything the rules need. `renderedHtml` replaces the body after JavaScript rendering. */
 export function parsePage(result: HttpResult, renderedHtml?: string): Page {
   const contentType = result.headers['content-type'] ?? '';
@@ -138,15 +143,28 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
   /** Alternative text of the first described image inside an element. */
   const imageAlt = (el: Element) => clean(attr(descendants(el).find((d) => d.tagName === 'img' && attr(d, 'alt')), 'alt'));
 
+  const byId = new Map(elements.map((el) => [attr(el, 'id'), el]));
+  const labelledBy = (el: Element) =>
+    clean((attr(el, 'aria-labelledby') ?? '').split(/\s+/).filter(Boolean)
+      .map((id) => byId.get(id)).map((e) => (e ? textOf(e) : '')).join(' '));
+
   const directives = new Set(
-    [...meta('robots'), ...meta('googlebot'), ...meta('bingbot'), result.headers['x-robots-tag'] ?? ''].flatMap((v) => [
+    [...meta('robots'), ...meta('googlebot'), ...meta('bingbot'), ...(result.headers['x-robots-tag'] ?? '').split('\n')].flatMap((v) => [
       ...robotsDirectives(v),
     ]),
   );
 
-  const canonicals = values(linkTags.filter((el) => hasRel(el, 'canonical')), 'href');
+  const declared = values(linkTags.filter((el) => hasRel(el, 'canonical')), 'href');
   const linkHeader = /<([^>]+)>\s*;[^,]*rel="?canonical"?/i.exec(result.headers.link ?? '')?.[1];
-  if (linkHeader && !canonicals.includes(linkHeader)) canonicals.push(linkHeader);
+  if (linkHeader) declared.push(linkHeader);
+  // Two ways to write the same URL are not a conflict.
+  const canonicals: string[] = [];
+  const known = new Set<string>();
+  for (const canonical of declared) {
+    const url = absoluteUrl(canonical, base) ?? canonical;
+    if (!known.has(url)) canonicals.push(canonical);
+    known.add(url);
+  }
 
   const social = (attribute: string, prefix: string) => {
     const found: Record<string, string> = {};
@@ -162,7 +180,7 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     if (!url) return [];
     return {
       url,
-      text: clean(textOf(el)) || clean(attr(el, 'aria-label')) || clean(attr(el, 'title')) || imageAlt(el),
+      text: clean(textOf(el)) || clean(attr(el, 'aria-label')) || clean(attr(el, 'title')) || imageAlt(el) || clean(iconLabel(el)) || labelledBy(el),
       rel: (attr(el, 'rel') ?? '').toLowerCase().split(/\s+/).filter(Boolean),
     };
   });
@@ -171,16 +189,20 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     const src = attr(el, 'src') ?? attr(el, 'data-src') ?? '';
     const style = attr(el, 'style') ?? '';
     return {
-      src: src.startsWith('data:') ? '' : (absoluteUrl(src, base) ?? ''),
+      src: !src.trim() || src.startsWith('data:') ? '' : (absoluteUrl(src, base) ?? ''),
       alt: attr(el, 'alt') ?? null,
       hasSize: Boolean((attr(el, 'width') && attr(el, 'height')) || /aspect-ratio|height\s*:/.test(style)),
     };
   });
 
   const resources = [
-    ...values(byTag('script', 'iframe', 'video', 'audio', 'source'), 'src'),
+    ...values(byTag('script', 'iframe', 'video', 'audio', 'source', 'embed'), 'src'),
+    ...values(byTag('object'), 'data'),
+    ...values(byTag('video'), 'poster'),
     ...values(linkTags.filter((el) => hasRel(el, 'stylesheet')), 'href'),
   ].flatMap((src) => absoluteUrl(src, base) ?? []);
+
+  const imageCandidates = values(byTag('img', 'source'), 'srcset').flatMap(srcsetUrls).flatMap((src) => absoluteUrl(src, base) ?? []);
 
   const jsonLd = byTag('script')
     .filter((el) => attr(el, 'type')?.toLowerCase() === 'application/ld+json')
@@ -209,7 +231,11 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     canonical: canonicals.length ? absoluteUrl(canonicals[0], base) : undefined,
     hreflangs: linkTags
       .filter((el) => hasRel(el, 'alternate') && attr(el, 'hreflang') !== undefined)
-      .map((el) => ({ lang: clean(attr(el, 'hreflang')), url: absoluteUrl(attr(el, 'href') ?? '', base) ?? '' })),
+      .map((el) => {
+        // An empty address would be read as the page itself.
+        const href = clean(attr(el, 'href'));
+        return { lang: clean(attr(el, 'hreflang')), url: (href && absoluteUrl(href, base)) || '' };
+      }),
     headings,
     lang: clean(values(byTag('html'), 'lang')[0]) || undefined,
     viewport: meta('viewport')[0],
@@ -220,6 +246,7 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     links,
     images,
     resources: [...new Set(resources)],
+    imageCandidates: [...new Set(imageCandidates)],
     jsonLd,
     openGraph: social('property', 'og:'),
     twitter: { ...social('property', 'twitter:'), ...social('name', 'twitter:') },

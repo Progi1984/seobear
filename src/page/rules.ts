@@ -47,6 +47,12 @@ export function isValidHreflang(code: string): boolean {
 const missingHeader = (name: string) => (page: Page) =>
   page.headers[name] ? undefined : `The ${name} header is missing`;
 
+/** Reported by the commands: there is no page to give to a rule. */
+export const UNREACHABLE: RuleMeta = {
+  id: 'unreachable', severity: 'error', category: 'indexing',
+  description: 'The page must answer, with a valid certificate and working redirects',
+};
+
 export const PAGE_RULES: PageRule[] = [
   // Indexing
   {
@@ -273,7 +279,7 @@ export const PAGE_RULES: PageRule[] = [
     check: (p) =>
       list('structured data item(s) with missing properties', p.jsonLd.flatMap((j) => j.items).flatMap((item) =>
         typesOf(item).flatMap((type) => {
-          const missing = (REQUIRED_PROPERTIES[type] ?? []).filter((prop) => ![prop].flat().some((name) => item[name]));
+          const missing = (Object.hasOwn(REQUIRED_PROPERTIES, type) ? REQUIRED_PROPERTIES[type] : []).filter((prop) => ![prop].flat().some((name) => item[name]));
           return missing.length ? [`${type}: ${missing.map((m) => [m].flat().join(' or ')).join(', ')}`] : [];
         }))),
   },
@@ -328,7 +334,7 @@ export const PAGE_RULES: PageRule[] = [
     description: 'An HTTPS page must not load HTTP resources',
     check: (p) =>
       p.url.startsWith('https:')
-        ? list('resource(s) loaded over HTTP', [...p.resources, ...p.images.map((i) => i.src)].filter((r) => r.startsWith('http:')))
+        ? list('resource(s) loaded over HTTP', [...p.resources, ...p.images.map((i) => i.src), ...p.imageCandidates].filter((r) => r.startsWith('http:')))
         : undefined,
   },
   {

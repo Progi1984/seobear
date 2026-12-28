@@ -55,6 +55,21 @@ export function textOf(root: Node, { raw = false } = {}): string {
   return parts.join('');
 }
 
+/** Name of an icon: the aria-label or the <title> of an SVG, or the aria-label of another element. */
+export function iconLabel(root: Node): string | undefined {
+  const stack = [...childrenOf(root)].reverse();
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (isElement(node)) {
+      const label = attr(node, 'aria-label') ?? (node.tagName === 'title' ? textOf(node, { raw: true }) : '');
+      if (label.trim()) return label;
+    }
+    const children = childrenOf(node);
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+  }
+  return undefined;
+}
+
 export function parseHtml(html: string): { elements: Element[]; body?: Element } {
   const elements = descendants(parse(html));
   return { elements, body: elements.find((el) => el.tagName === 'body') };

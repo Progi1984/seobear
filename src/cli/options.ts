@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, unlinkSync, writeFileSync } from 'node:fs';
 import { InvalidArgumentError, Option, type Command } from 'commander';
 import { loadConfig, type Config } from '../core/config';
 import { ALL_RULES, RULE_IDS } from '../core/registry';
@@ -7,7 +7,7 @@ import type { FailOn, Report } from '../core/types';
 import { HttpClient } from '../http/client';
 import { FORMATS, render, type Format } from '../report/render';
 import { EXIT_FAILED } from '../utils/exitCodes';
-import { UsageError } from '../utils/target';
+import { credentialScope, UsageError } from '../utils/target';
 
 export function positiveInt(value: string): number {
   const n = Number(value);
@@ -30,7 +30,7 @@ export const withNetworkOptions = (command: Command) =>
     .option('--timeout <ms>', 'time allowed for each request', positiveInt, 15_000)
     .option('--user-agent <value>', 'User-Agent header')
     .option('--header <name: value>', 'extra header sent to the audited host only (repeatable)', collect)
-    .addOption(new Option('--auth <user:password>', 'HTTP basic authentication').env('SEOBEAR_AUTH'))
+    .addOption(new Option('--auth <user:password>', 'HTTP basic authentication, never sent in clear unless the URL starts with http://').env('SEOBEAR_AUTH'))
     .option('--insecure', 'accept invalid certificates (staging only)');
 
 export interface ReportOptions {
@@ -52,8 +52,13 @@ export function readConfig(options: Pick<ReportOptions, 'config' | 'failOn'>): C
   return { ...config, failOn: options.failOn ?? config.failOn };
 }
 
-/** HTTP client for the audited host; `host` limits where credentials are sent. */
-export function createClient(options: NetworkOptions, host: string, config?: Config): HttpClient {
+/** HTTP client for the audited site: `target` limits where credentials are sent. */
+export function createClient(
+  options: NetworkOptions,
+  target: URL,
+  config?: Config,
+  scope = credentialScope(target),
+): HttpClient {
   const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(config?.headers ?? {})) headers[name.toLowerCase()] = value;
   for (const header of options.header ?? []) {
@@ -63,7 +68,7 @@ export function createClient(options: NetworkOptions, host: string, config?: Con
   }
   if (options.auth) headers.authorization = `Basic ${Buffer.from(options.auth).toString('base64')}`;
   if (options.insecure) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-  return new HttpClient({ timeoutMs: options.timeout, userAgent: options.userAgent, headers, headersHost: host });
+  return new HttpClient({ timeoutMs: options.timeout, userAgent: options.userAgent, headers, headersFor: scope });
 }
 
 function parseReports(values: string[] = []): { format: Format; file: string }[] {
@@ -77,13 +82,27 @@ function parseReports(values: string[] = []): { format: Format; file: string }[]
   });
 }
 
+/** Fails before a long command when its result could not be saved. */
+export function checkWritable(file: string): void {
+  const isNew = !existsSync(file);
+  try {
+    closeSync(openSync(file, 'a'));
+    if (isNew) unlinkSync(file);
+  } catch (error) {
+    throw new UsageError(`Cannot write ${file}: ${(error as Error).message}`);
+  }
+}
+
 /** Call before a long command: a typo should not cost a full crawl. */
-export const validateReportOptions = (options: ReportOptions) => void parseReports(options.report);
+export function validateReportOptions(options: ReportOptions): void {
+  for (const { file } of parseReports(options.report)) checkWritable(file);
+}
 
 export function publish(report: Report, options: ReportOptions, config: Config): void {
+  // Printed first: nothing is lost if a file cannot be written.
+  process.stdout.write(render(report, options.format, ALL_RULES));
   for (const { format, file } of parseReports(options.report)) {
     writeFileSync(file, render(report, format, ALL_RULES));
   }
-  process.stdout.write(render(report, options.format, ALL_RULES));
   if (shouldFail(report.findings, config.failOn)) process.exitCode = EXIT_FAILED;
 }

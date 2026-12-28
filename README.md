@@ -44,7 +44,7 @@ Formats: `console`, `json`, `junit`, `sarif`, `markdown`, `html`, `csv`.
 }
 ```
 
-`${NAME}` in headers is read from the environment. Headers and `--auth` are only sent to the audited host.
+`${NAME}` in headers is read from the environment. Headers and `--auth` are only sent to the audited host, and only over HTTPS unless you type the address with `http://`.
 
 Thresholds: `titleMin`, `titleMax`, `descriptionMin`, `descriptionMax`, `minWords`, `slowResponseMs`, `maxHtmlKb`, `maxUrlLength`, `maxRedirects`.
 
@@ -57,5 +57,7 @@ Thresholds: `titleMin`, `titleMax`, `descriptionMin`, `descriptionMax`, `minWord
 | 2 | The check could not run (network, invalid option, missing credentials) |
 
 A bad certificate, a redirect loop or a redirect to a host that does not exist is a fault of the site: the exit code is 1.
+
+When a page cannot be read, `audit` still reports the others, with an `unreachable` finding for this one.
 
 Behind a proxy, set `NODE_USE_ENV_PROXY=1` with `HTTPS_PROXY` and `HTTP_PROXY`.
