@@ -33,6 +33,7 @@ import {
   type RenderFlag,
   type ReportOptions,
 } from './options';
+import { registerDataCommands } from './data';
 import { registerSearchCommands } from './search';
 
 /** The redirects to check go through both hosts: www and non-www. */
@@ -158,6 +159,7 @@ export function buildProgram(): Command {
   });
 
   registerSearchCommands(program);
+  registerDataCommands(program);
 
   program
     .command('rules')
