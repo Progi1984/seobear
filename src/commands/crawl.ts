@@ -69,6 +69,19 @@ export function siteReport(site: Site, target: string, config: Config): Report {
   );
 }
 
+/** Report of a site that cannot be opened by its own fault. */
+export function unreachableReport(error: unknown, start: URL, config: Config): Report | undefined {
+  const defect = siteDefect(error, start);
+  return defect === undefined ? undefined : createReport(
+    {
+      command: 'crawl', target: start.href, stats: { 'URLs crawled': 0 },
+      findings: toFindings(UNREACHABLE, defect, start.href, config),
+      data: { healthScore: 0, truncated: true, pages: [] },
+    },
+    config,
+  );
+}
+
 export async function crawlCommand(
   start: URL,
   options: CrawlOptions,
@@ -79,16 +92,9 @@ export async function crawlCommand(
   try {
     site = await crawl(start.href, options, dependencies);
   } catch (error) {
-    const defect = siteDefect(error, start);
-    if (!defect) throw error;
-    return createReport(
-      {
-        command: 'crawl', target: start.href, stats: { 'URLs crawled': 0 },
-        findings: toFindings(UNREACHABLE, defect, start.href, config),
-        data: { healthScore: 0, truncated: true, pages: [] },
-      },
-      config,
-    );
+    const report = unreachableReport(error, start, config);
+    if (!report) throw error;
+    return report;
   }
   return siteReport(site, start.href, config);
 }

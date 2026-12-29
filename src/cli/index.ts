@@ -1,5 +1,5 @@
 import { Command, CommanderError, Option } from 'commander';
-import { lighthouse } from '../browser/lighthouse';
+import { lighthouse, LIGHTHOUSE_TIMEOUT_MS } from '../browser/lighthouse';
 import { HIT_PATTERNS } from '../browser/trackers';
 import { audit } from '../commands/audit';
 import { crawlCommand } from '../commands/crawl';
@@ -132,7 +132,7 @@ export function buildProgram(): Command {
       .command('lighthouse <urls...>')
       .description('Measure pages with Lighthouse (needs Lighthouse and Chrome)')
       .option('--runs <n>', 'runs per page, the median one is kept', positiveInt, 3)
-      .option('--timeout <ms>', 'time allowed for each run', positiveInt, 180_000)
+      .option('--timeout <ms>', 'time allowed for each run', positiveInt, LIGHTHOUSE_TIMEOUT_MS)
       .option('--desktop', 'emulate a desktop instead of a phone')
       .option('--max-js <kb>', 'fail when the page loads more JavaScript, trackers included', positiveInt)
       .option('--min-performance <score>', 'fail below this score, from 0 to 100', percentage)

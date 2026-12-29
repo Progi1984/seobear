@@ -122,6 +122,17 @@ const GROUP_RULES = new Set(['duplicate-title', 'duplicate-description', 'duplic
 /** "6 image(s) without alt": identical elements are only listed once. */
 const countIn = (finding: Finding) => (finding.details ? Number(/^\d+(?= )/.exec(finding.message)?.[0] ?? 0) : 0);
 
+/** Parts of the `report` command, with the rules that found a problem in each one. */
+type Parts = Record<string, string[]>;
+const partsIn = (value: unknown): Parts =>
+  Object.fromEntries(Object.entries((value ?? {}) as Parts).filter(([, rules]) => Array.isArray(rules)));
+const partsOf = ({ data }: Report): Parts => ({ ...partsIn(data?.missingParts), ...partsIn(data?.parts) });
+/** Parts of the first report that the second one does not have, such as `--lighthouse`. */
+function missingParts(before: Report, after: Report): Parts {
+  const done = new Set(Object.keys(after.data?.parts ?? { [after.command]: [] }));
+  return Object.fromEntries(Object.entries(partsOf(before)).filter(([part]) => !done.has(part)));
+}
+
 /** Compares two reports. Details count: a second broken link on a page that already had one is a regression. */
 export function compareReports(before: Report, after: Report): Comparison {
   const strip = originStripper(before, after);
@@ -219,9 +230,12 @@ export function compareReports(before: Report, after: Report): Comparison {
     if (!pages.size || readsList(after)) return false;
     return isComplete(after) || ['', '/', '/robots.txt', '/llms.txt'].includes(url);
   };
+  const missing = missingParts(before, after);
+  const rulesOf = (parts: Parts) => new Set(Object.values(parts).flat());
+  const [notRun, stillRun] = [rulesOf(missing), rulesOf(Object.fromEntries(Object.entries(partsOf(before)).filter(([part]) => !(part in missing))))];
   for (const finding of before.findings) {
     if (isGroup(finding) ? newGroup(finding) : keysOf(finding).some((key) => currentKeys.has(key))) continue;
-    result[wasChecked(finding) ? 'fixed' : 'notChecked'].push(finding);
+    result[wasChecked(finding) && (!notRun.has(finding.rule) || stillRun.has(finding.rule)) ? 'fixed' : 'notChecked'].push(finding);
   }
   return result;
 }
@@ -229,6 +243,7 @@ export function compareReports(before: Report, after: Report): Comparison {
 /** Keeps only what is new since the baseline. The rest stays in the data, so that the JSON report can be the next baseline. */
 export function applyBaseline(report: Report, baseline: Report): Report {
   const { added, fixed, known, unchanged, hostOnly, notChecked } = compareReports(baseline, report);
+  const missing = missingParts(baseline, report);
   return {
     ...report,
     findings: added,
@@ -241,6 +256,6 @@ export function applyBaseline(report: Report, baseline: Report): Report {
       ...(notChecked.length ? { 'Known, but not checked this time': notChecked.length } : {}),
       ...(hostOnly.length ? { 'Left out, only due to the other host': hostOnly.length } : {}),
     },
-    data: { ...report.data, fixed, known: [...known, ...hostOnly], notChecked },
+    data: { ...report.data, fixed, known: [...known, ...hostOnly], notChecked, ...(Object.keys(missing).length ? { missingParts: missing } : {}) },
   };
 }

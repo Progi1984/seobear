@@ -19,6 +19,7 @@ node dist/index.js --help
 | `doctor:www <domain>` | www and non-www must end on a single host (`--prefer www\|apex\|any`) |
 | `audit <urls...>` | Audits pages: indexing, content, links, images, structured data, hreflang, performance, security |
 | `crawl <url>` | Crawls a site and audits every page, plus broken links, redirects, orphans, exact and near duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
+| `report <url>` | Complete audit in the terminal, HTML and Markdown, from a single crawl: action plan, problems, internal links, AI assistants |
 | `plan <url>` | What to fix first: problems of the crawl, weighted by traffic (`--gsc`) and effort |
 | `links <url>` | Internal links to add, with their text: pages that mention the topic of another one without linking to it |
 | `schema <urls...>` | JSON-LD to add to pages, built from their own content, with the list of what is missing |
@@ -41,6 +42,18 @@ seobear crawl https://example.com --max-pages 2000 --exclude '*/search*'
 - The JSON report lists every page with its depth, incoming links and internal PageRank.
 - `near-duplicate` compares the words of the texts, without menus, links and headings. It reports pages that share 80% of them (`nearDuplicatePercent`, from 50 to 100), or that include most of another page. Texts under 20 words, versions of a page linked with hreflang and exact copies, which `duplicate-content` reports, are left out.
 - The health score is the share of internal URLs without error.
+
+### Complete report
+
+```sh
+seobear report https://example.com --output audit.html --output audit.md
+```
+
+The whole report is printed in the terminal, and written in HTML or Markdown according to the extension. Without `--output`, it goes to `seobear-report.html`, unless you ask for another format with `--format` or `--report`. The HTML page needs no other file: it can be sent or printed. No account is needed.
+
+- `--gsc example.com`, `--crux` and `--lighthouse` add their data. `--add <report.json>` adds the saved report of another command (`backlinks`, `keywords`, `rank`, `ai:visibility`...).
+- `--baseline <report.json>` keeps only what is new, in the problems and in the action plan. The other parts stay complete. A part that is not in this run, such as Lighthouse, is not counted as fixed.
+- When a part is missing or incomplete, the report says so and the exit code is 2. Some firewalls refuse the test of AI robots: leave it out with `--no-ai-access`.
 
 ### Action plan
 
@@ -347,7 +360,7 @@ Jenkins and others also read the `junit` format.
 
 | Ahrefs | seobear | Account |
 |---|---|---|
-| Site Audit | `crawl`, `audit`, `lighthouse` | None |
+| Site Audit | `report`, `crawl`, `audit`, `lighthouse` | None |
 | Site Audit, changes between crawls | `--baseline`, `diff` | None |
 | Bot Analytics | `logs` | None |
 | Referring domains, Link Intersect | `backlinks`, `backlinks --compare` | None, domains only |
