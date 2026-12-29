@@ -76,6 +76,7 @@ nav:
     - Paid data: "guide/paid.md"
     - Clean statistics: "guide/statistics.md"
   - Use in a CI: "ci.md"
+  - Feed a dashboard: "guide/dashboard.md"
   - Configuration: "configuration.md"
   - Compared with Ahrefs: "ahrefs.md"
   - Reference:
