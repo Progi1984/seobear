@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Finding, PageChanges, Report, RuleMeta, Severity, Table } from '../core/types';
 import { paint, stripControl as safe, type Color } from '../utils/output';
 import { bareHost } from '../utils/target';
+import { groupBy } from '../utils/group';
 
 export const FORMATS = ['console', 'json', 'junit', 'sarif', 'markdown', 'html', 'csv'] as const;
 export type Format = (typeof FORMATS)[number];
@@ -34,14 +35,7 @@ function changes(report: Report): { title: string; lines: string[] }[] {
 }
 
 /** Groups identical problems so that a template issue is reported once. */
-function group(findings: Finding[]) {
-  const groups = new Map<string, Finding[]>();
-  for (const finding of findings) {
-    const key = `${finding.severity} ${finding.rule}`;
-    groups.set(key, [...(groups.get(key) ?? []), finding]);
-  }
-  return [...groups.values()];
-}
+const group = (findings: Finding[]): Finding[][] => [...groupBy(findings, (f) => `${f.severity} ${f.rule}`).values()];
 
 const MAX_CELL = 80;
 

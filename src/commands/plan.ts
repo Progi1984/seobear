@@ -5,6 +5,7 @@ import type { Config } from '../core/config';
 import { ALL_RULES } from '../core/registry';
 import { createReport, isIgnored } from '../core/report';
 import type { Finding, Report, Severity } from '../core/types';
+import { groupBy } from '../utils/group';
 import { bareHost, UsageError } from '../utils/target';
 
 export interface PlanInput {
@@ -87,12 +88,7 @@ export function buildPlan({ crawl, traffic, vitals = [] }: PlanInput): Action[] 
     return HIDING_RULES.has(rule) ? Math.max(visibility, rank) : visibility;
   };
 
-  const groups = new Map<string, Finding[]>();
-  for (const finding of [...crawl.findings, ...vitals]) {
-    const group = groups.get(finding.rule);
-    if (group) group.push(finding);
-    else groups.set(finding.rule, [finding]);
-  }
+  const groups = groupBy([...crawl.findings, ...vitals], (finding) => finding.rule);
   const vitalRules = new Set(vitals.map((v) => v.rule));
 
   const actions: Action[] = [...groups].map(([rule, findings]) => {

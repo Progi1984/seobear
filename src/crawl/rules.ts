@@ -6,6 +6,7 @@ import { linksToAbout, publisherOf } from '../page/trust';
 import type { Checked, Site } from './crawler';
 import { nearDuplicates } from './similarity';
 import { isAllowed } from './robots';
+import { groupBy } from '../utils/group';
 
 export interface SiteRule extends RuleMeta {
   check: (site: Site, thresholds: Thresholds) => RuleOutput;
@@ -52,14 +53,9 @@ function perPage(pages: Page[], text: string, find: (page: Page) => string[]): I
 }
 
 function duplicates(pages: Page[], label: string, keyOf: (page: Page) => string | undefined): Issue[] {
-  const groups = new Map<string, Page[]>();
-  for (const page of pages) {
-    const key = keyOf(page);
-    if (key) groups.set(key, [...(groups.get(key) ?? []), page]);
-  }
-  return [...groups.values()]
-    .filter((group) => group.length > 1)
-    .map((group) => ({ url: group[0].url, message: `${group.length} pages share the same ${label}`, details: group.map((p) => p.url) }));
+  return [...groupBy(pages, keyOf)]
+    .filter(([key, group]) => key && group.length > 1)
+    .map(([, group]) => ({ url: group[0].url, message: `${group.length} pages share the same ${label}`, details: group.map((p) => p.url) }));
 }
 
 export const SITE_RULES: SiteRule[] = [
