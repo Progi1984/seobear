@@ -1076,7 +1076,7 @@
 <tbody>
 <tr>
 <td><a href="../reference/commands.html#citability"><code>citability</code></a></td>
-<td>How easy pages are to quote for AI assistants (<code>--site</code> for the whole site, <code>--min-score</code> for CI). Editorial hints: engines do not publish their criteria</td>
+<td>How easy pages are to quote for AI assistants (<code>--site</code> for the whole site, <code>--min-score</code> for CI). Editorial hints: engines do not publish their criteria, and <a href="https://developers.google.com/search/docs/fundamentals/ai-optimization-guide">Google says</a> that no special way of writing is needed for its own AI answers</td>
 </tr>
 <tr>
 <td><a href="../reference/commands.html#aiaccess"><code>ai:access</code></a></td>
@@ -1084,7 +1084,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>crawl</code> also reports AI robots blocked by robots.txt, and the lack of author, date or publisher.</p>
+<p><code>crawl</code> also reports AI robots blocked by robots.txt, and the lack of author, date or publisher. It mentions a missing <code>llms.txt</code> too: Google ignores this file, which mostly helps coding assistants to read a documentation.</p>
 <h3 id="citability">Citability<a class="headerlink" href="#citability" title="Permanent link">&para;</a></h3>
 <p><code>citability</code> gives each page a score: the share of the relevant checks that pass. The table says how many counted, as a short page is judged on fewer of them; <code>--format json</code> lists the result of each one.</p>
 <ul>

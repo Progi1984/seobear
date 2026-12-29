@@ -910,6 +910,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#content" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1128,6 +1139,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#content" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1313,7 +1335,7 @@
 
 
 <h1 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h1>
-<p>Generated from the code: 129 rules. The severity of each one can be changed in the <a href="../configuration.html">configuration</a>.</p>
+<p>Generated from the code: 136 rules. The severity of each one can be changed in the <a href="../configuration.html">configuration</a>.</p>
 <h2 id="ai">ai<a class="headerlink" href="#ai" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1334,8 +1356,8 @@
 <tr>
 <td><code>llms-txt</code></td>
 <td>info</td>
-<td>llms.txt gives AI assistants a summary of the site</td>
-<td>Publish an llms.txt (its effect is not proven)</td>
+<td>llms.txt is a summary for AI tools, mostly read by coding assistants. Google ignores it</td>
+<td>Publish an llms.txt if coding assistants must read the site (Google ignores it)</td>
 </tr>
 <tr>
 <td><code>ai-competitors-only</code></td>
@@ -1435,6 +1457,25 @@
 </tr>
 </tbody>
 </table>
+<h2 id="changes">changes<a class="headerlink" href="#changes" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Severity</th>
+<th>What it checks</th>
+<th>How to fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>signal-lost</code></td>
+<td>warning</td>
+<td>A page must not lose structured data, hreflang or Open Graph tags by accident (diff and --baseline)</td>
+<td>Restore the tags, unless they were removed on purpose</td>
+</tr>
+</tbody>
+</table>
 <h2 id="content">content<a class="headerlink" href="#content" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1517,6 +1558,12 @@
 <td>warning</td>
 <td>The main content should not depend on JavaScript</td>
 <td>Render the main content on the server</td>
+</tr>
+<tr>
+<td><code>js-metadata</code></td>
+<td>info</td>
+<td>The title and the structured data should be in the HTML sent by the server: most AI robots do not run JavaScript (needs --render)</td>
+<td>Write the title and the structured data on the server</td>
 </tr>
 <tr>
 <td><code>duplicate-title</code></td>
@@ -1717,6 +1764,18 @@
 <td>info</td>
 <td>URLs should be short, lowercase and use hyphens</td>
 <td>Use short, lowercase URLs with hyphens for new pages</td>
+</tr>
+<tr>
+<td><code>js-noindex</code></td>
+<td>error</td>
+<td>JavaScript must not be needed to remove noindex: Google may stop before running it (needs --render)</td>
+<td>Remove noindex from the HTML sent by the server</td>
+</tr>
+<tr>
+<td><code>js-canonical</code></td>
+<td>warning</td>
+<td>JavaScript must not change the canonical URL (needs --render)</td>
+<td>Set the right canonical URL in the HTML sent by the server</td>
 </tr>
 <tr>
 <td><code>canonical-broken</code></td>
@@ -2189,6 +2248,18 @@
 <td>Indexable pages should be in the sitemap</td>
 <td>Add the missing pages to the sitemap</td>
 </tr>
+<tr>
+<td><code>sitemap-lastmod</code></td>
+<td>warning</td>
+<td>lastmod must be a W3C date (2026-01-31, or with a time and its time zone) that is not in the future</td>
+<td>Correct the lastmod dates of the sitemap</td>
+</tr>
+<tr>
+<td><code>sitemap-lastmod-same</code></td>
+<td>info</td>
+<td>lastmod should be the date of the last change of each page: Google ignores it when it is not reliable</td>
+<td>Give each page of the sitemap the date of its last change</td>
+</tr>
 </tbody>
 </table>
 <h2 id="structured-data">structured-data<a class="headerlink" href="#structured-data" title="Permanent link">&para;</a></h2>
@@ -2219,6 +2290,12 @@
 <td>warning</td>
 <td>Dates, URLs, prices and ratings of structured data must have a valid format</td>
 <td>Correct the values of structured data</td>
+</tr>
+<tr>
+<td><code>jsonld-retired</code></td>
+<td>info</td>
+<td>Google no longer has a special display for some types: they do no harm, but do not expect a rich result</td>
+<td>Do not count on a rich result for these types; the markup can stay</td>
 </tr>
 <tr>
 <td><code>jsonld-missing</code></td>

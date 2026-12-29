@@ -985,7 +985,7 @@
 
 
 <h1 id="javascript-and-lighthouse">JavaScript and Lighthouse<a class="headerlink" href="#javascript-and-lighthouse" title="Permanent link">&para;</a></h1>
-<p><code>audit --render</code> and <code>crawl --render</code> read pages after running their JavaScript in Chromium, and report content that is missing from the server HTML. Playwright and Lighthouse are <a href="../install.html#optional-tools">optional tools</a>.</p>
+<p><code>audit --render</code> and <code>crawl --render</code> read pages after running their JavaScript in Chromium, and report what differs from the HTML sent by the server: missing content, a canonical URL or a title that changes, a <code>noindex</code> that only JavaScript removes. Playwright and Lighthouse are <a href="../install.html#optional-tools">optional tools</a>.</p>
 <ul>
 <li>Each page is requested once, then given to the browser, which starts without the cookies of the other pages. It loads the images and scripts it needs, without pause between them, except those that robots.txt forbids.</li>
 <li>A redirect made by JavaScript is followed like any other one, and reported by <code>meta-refresh</code>.</li>

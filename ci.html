@@ -1152,6 +1152,7 @@ seobear<span class="w"> </span>crawl<span class="w"> </span>https://preview.exam
 <li>Host names are left out of the comparison, so a preview can be compared with production. A preview may keep the canonicals and the sitemap of production: this is not a new problem.</li>
 <li>Sizes, times and counts may move without being reported. A new HTTP status, canonical or element is.</li>
 <li>The JSON report of a run with <code>--baseline</code> keeps the known problems: it can be the next baseline.</li>
+<li>Structured data, <code>hreflang</code> and Open Graph tags that a page lost are reported by <code>signal-lost</code>, once: the report that says so no longer has them. They are not compared when one of the runs could not see them: without <code>--render</code>, or when the sitemap that gives the languages did not answer or belongs to another host.</li>
 <li>A problem only counts as fixed when its page was read again.</li>
 </ul>
 <h2 id="report-formats">Report formats<a class="headerlink" href="#report-formats" title="Permanent link">&para;</a></h2>
