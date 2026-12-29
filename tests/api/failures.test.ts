@@ -95,7 +95,7 @@ test('a page seen once does not hide an opportunity', async () => {
 test('shows the latest days, and compares nothing that Google erased', async () => {
   const days = Array.from({ length: 90 }, (_, i) => row([new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)], 1, 1, 1));
   const dated = await performance({ days: 90, dimensions: ['date'] }, [], days);
-  expect(dated.report.table!.rows[0]![0]).toBe('2026-03-31');
+  expect(dated.report.table!.rows[0][0]).toBe('2026-03-31');
   const long = await performance({ days: 365 }, []);
   expect(long.report.stats).toMatchObject({ Clicks: '1 (n/a)', Comparison: expect.stringContaining('16 months') });
   const { previous } = periods(365);

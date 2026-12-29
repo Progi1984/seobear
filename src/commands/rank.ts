@@ -79,7 +79,7 @@ function readHistory(file: string, series: string): Map<string, HistoryLine[]> {
     if (!text.trim()) continue;
     let line: unknown;
     try {
-      line = JSON.parse(text);
+      line = JSON.parse(text) as HistoryLine;
     } catch {
       throw new UsageError(`${file}: line ${i + 1} is not valid JSON`);
     }

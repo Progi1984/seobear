@@ -43,8 +43,11 @@ export class ApiClient {
         body: json !== undefined ? JSON.stringify(json) : request.body,
       });
     } catch (error) {
+      // Without the cause: it holds the URL, where some services want the key.
+      /* eslint-disable preserve-caught-error */
       if (error instanceof HttpError && error.kind === 'redirect') throw new Error(`${service}: unexpected redirect`);
       throw new Error(`${service}: ${(error as Error).message}`);
+      /* eslint-enable preserve-caught-error */
     }
     const text = response.body.toString('utf8');
     let data: unknown;
@@ -61,8 +64,8 @@ export class ApiClient {
 
 /** Finds the message in the error formats of the supported services. */
 function errorMessage(data: unknown): string | undefined {
-  const body = data as Record<string, any> | undefined;
-  const message = body?.error_description ?? body?.error?.message ?? body?.error ?? body?.Message ?? body?.status_message ?? body?.message;
+  const body = data as Record<string, unknown> | undefined;
+  const message = body?.error_description ?? (body?.error as { message?: unknown } | undefined)?.message ?? body?.error ?? body?.Message ?? body?.status_message ?? body?.message;
   return typeof message === 'string' ? message.slice(0, 500) : undefined;
 }
 
@@ -75,7 +78,7 @@ const MAX_FAILURES_IN_A_ROW = 5;
  */
 export async function forEachTolerant<T>(items: T[], concurrency: number, name: (item: T) => string, task: (item: T) => Promise<void>): Promise<string[]> {
   const failures: string[] = [];
-  let firstError: unknown;
+  let firstError: Error | undefined;
   let succeeded = 0;
   let skipped = 0;
   let inARow = 0;
@@ -89,7 +92,7 @@ export async function forEachTolerant<T>(items: T[], concurrency: number, name: 
       succeeded++;
       inARow = 0;
     } catch (error) {
-      firstError ??= error;
+      firstError ??= error as Error;
       inARow++;
       failures.push(`${name(item)}: ${(error as Error).message}`);
     }

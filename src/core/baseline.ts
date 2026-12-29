@@ -75,7 +75,7 @@ export function readBaseline(file: string): Report {
 }
 
 export const pageRows = (report: Report): PageRow[] =>
-  Array.isArray(report.data?.pages) ? report.data.pages.filter((page) => typeof (page as PageRow | null)?.url === 'string') : [];
+  Array.isArray(report.data?.pages) ? (report.data.pages as (PageRow | null)[]).filter((page) => typeof page?.url === 'string') as PageRow[] : [];
 
 /** They only read the pages they are given: a missing one was not asked for. */
 const readsList = (report: Report) => ['audit', 'lighthouse', 'crux', 'gsc:inspect'].includes(report.command);
@@ -192,7 +192,7 @@ export function compareReports(before: Report, after: Report): Comparison {
     const { details = [] } = finding;
     let fresh: string[];
     let isKnown: boolean;
-    let more = 0;
+    let more: number;
     if (isGroup(finding)) {
       const group = oldGroup(finding);
       isKnown = group !== undefined;

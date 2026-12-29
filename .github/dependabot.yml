@@ -1,0 +1,46 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Major versions come one by one: they may need changes in the code.
+      npm:
+        update-types: [minor, patch]
+    ignore:
+      # These need Node.js 22, and seobear accepts Node.js 20: remove with it.
+      - dependency-name: undici
+        update-types: ['version-update:semver-major']
+      - dependency-name: commander
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # Remove once typescript-eslint accepts it: see its peerDependencies.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # The next Node.js version is chosen by hand, once it is an LTS.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: pip
+    directory: /docs
+    schedule:
+      interval: weekly
+    groups:
+      documentation:
+        patterns: ['*']

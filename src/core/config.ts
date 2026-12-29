@@ -132,8 +132,9 @@ export function loadConfig(file: string | undefined, knownRules: ReadonlySet<str
       if (!fields.length || fields.some(([key, value]) => !['rule', 'url'].includes(key) || typeof value !== 'string')) {
         return fail(`each ignore entry needs a "rule" and/or a "url", and nothing else: ${JSON.stringify(entry)}`);
       }
-      if (entry.rule !== undefined && !knownRules.has(entry.rule)) return fail(`ignore: unknown rule "${entry.rule}" (see "seobear rules")`);
-      config.ignore.push(entry as { rule?: string; url?: string });
+      const ignored = entry as Config['ignore'][number];
+      if (ignored.rule !== undefined && !knownRules.has(ignored.rule)) return fail(`ignore: unknown rule "${ignored.rule}" (see "seobear rules")`);
+      config.ignore.push(ignored);
     }
   }
   if (raw.headers !== undefined) {

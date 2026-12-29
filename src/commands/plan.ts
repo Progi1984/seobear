@@ -60,7 +60,7 @@ function trafficOf(crawl: Report, traffic: Row[]): { rows: Map<string, Row>; hos
   const host = hosts.has(own) ? own : ([...hosts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? own);
   const found = byPage(traffic.filter((r) => hostOf(r.keys[0]) === host));
   const rows = new Map([...found].map(([key, row]) => [own + key.slice(host.length), row]));
-  return { rows: pages.some((p) => rows.has(pageKey(p.url))) ? rows : new Map(), host };
+  return { rows: pages.some((p) => rows.has(pageKey(p.url))) ? rows : new Map<string, Row>(), host };
 }
 
 /** Findings that the configuration keeps: it may have changed since the crawl. */

@@ -44,7 +44,7 @@ export class Bing {
 
   private async get<T>(method: string, parameters: Record<string, string> = {}): Promise<T> {
     const query = new URLSearchParams({ ...parameters, apikey: this.key });
-    const url = `https://ssl.bing.com/webmaster/api.svc/json/${method}?${query}`;
+    const url = `https://ssl.bing.com/webmaster/api.svc/json/${method}?${query.toString()}`;
     return (await this.api.call<{ d: T } | undefined>({ service: 'Bing Webmaster Tools', url })).data?.d ?? (null as T);
   }
 

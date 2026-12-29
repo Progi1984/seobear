@@ -159,7 +159,7 @@ export async function aiVisibility(
   // The whole list, then again: if the quota runs out, all the questions suffer alike.
   const requests = Array.from({ length: runs }, (_, i) => questions.map((prompt) => ({ prompt, run: i + 1 }))).flat();
   const failures: string[] = [];
-  const errors: unknown[] = [];
+  const errors: Error[] = [];
   // One by one for each assistant: a refused key must not stop the others.
   const jobs = (await Promise.all(unique.map(async ({ name, ask }) => {
     const answers = new Map<(typeof requests)[number], AiAnswer>();
@@ -170,7 +170,7 @@ export async function aiVisibility(
         answers.set(request, answer);
       }));
     } catch (error) {
-      errors.push(error);
+      errors.push(error as Error);
       failures.push(`${name}: no answer, ${(error as Error).message}`);
     }
     return requests.flatMap((request) => {

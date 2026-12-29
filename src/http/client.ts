@@ -230,7 +230,7 @@ export class HttpClient {
     let size = 0;
     let truncated = false;
     if (response.body) {
-      const reader = response.body.getReader();
+      const reader = (response.body as ReadableStream<Uint8Array>).getReader();
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;

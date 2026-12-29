@@ -39,7 +39,7 @@ export function descendants(root: Node, skip?: ReadonlySet<string>): Element[] {
   while (stack.length) {
     const node = stack.pop()!;
     if (skip && isElement(node) && isSkipped(node, skip)) continue;
-    if (isElement(node) && node.namespaceURI === HTML_NAMESPACE) found.push(node);
+    if (isElement(node) && (node.namespaceURI as string) === HTML_NAMESPACE) found.push(node);
     const children = childrenOf(node);
     for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
   }

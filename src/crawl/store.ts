@@ -123,7 +123,7 @@ export class PageStore {
       for (let done = 0; done < buffer.length;) done += writeSync(this.fd, buffer, done, buffer.length - done, at + done);
     } catch (error) {
       const advice = this.keep ? 'Free some space, then run the same command' : 'Free some space, or set TMPDIR to a folder of another disk';
-      throw new Error(`Cannot save the pages in ${dirname(this.file)}: ${(error as Error).message}. ${advice}`);
+      throw new Error(`Cannot save the pages in ${dirname(this.file)}: ${(error as Error).message}. ${advice}`, { cause: error });
     }
     this.end += buffer.length;
     return { at, length: buffer.length };
@@ -206,7 +206,7 @@ export class PageStore {
         // Rules often read several fields of a page in a row.
         get: () => {
           if (this.last?.at !== place.at) this.last = { at: place.at, value: this.read<Extract<Line, { type: 'content' }>>(place).value };
-          return this.last!.value[field];
+          return this.last.value[field];
         },
       });
     }
@@ -232,7 +232,8 @@ export class PageStore {
       delete light[field];
     }
     // Session cookies have no use here and must not stay on the disk.
-    const { 'set-cookie': _, ...headers } = page.headers;
+    const headers = { ...page.headers };
+    delete headers['set-cookie'];
     light.headers = headers;
     const value = light as unknown as Light;
     let place: { at: number; length: number };

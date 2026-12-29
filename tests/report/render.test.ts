@@ -16,7 +16,7 @@ const rules = [{ id: 'title-length', severity: 'error' as const, category: 'cont
 
 test('page content cannot inject markup or control characters', () => {
   for (const format of FORMATS) {
-    expect(render(report, format, rules), format).not.toMatch(/\x1b\]|[\x07\u009b]/);
+    for (const control of ['\x1b]', '\x07', '\u009b']) expect(render(report, format, rules), format).not.toContain(control);
   }
   expect(JSON.parse(render(report, 'json', rules)).findings[0].message).toBe(evil);
   expect(render(report, 'junit', rules)).not.toMatch(/[\uffff\p{Cs}]/u);

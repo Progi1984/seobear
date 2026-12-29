@@ -96,8 +96,8 @@ export async function keywordIdeas(seeds: string[], options: KeywordOptions, con
   const api = new ApiClient({ retries: 1, ...apiOptions });
   const { lang, country } = options;
   const engines = [
-    { name: 'google', url: (q: string) => `https://suggestqueries.google.com/complete/search?${new URLSearchParams({ client: 'firefox', ie: 'utf8', oe: 'utf8', hl: lang, gl: country, q })}` },
-    { name: 'bing', url: (q: string) => `https://api.bing.com/osjson.aspx?${new URLSearchParams({ mkt: `${lang}-${country.toUpperCase()}`, query: q })}` },
+    { name: 'google', url: (q: string) => `https://suggestqueries.google.com/complete/search?${new URLSearchParams({ client: 'firefox', ie: 'utf8', oe: 'utf8', hl: lang, gl: country, q }).toString()}` },
+    { name: 'bing', url: (q: string) => `https://api.bing.com/osjson.aspx?${new URLSearchParams({ mkt: `${lang}-${country.toUpperCase()}`, query: q }).toString()}` },
   ];
   const ideas = new Map<string, { seed: string; engines: Set<string>; count: number }>();
   const status = new Map(engines.map(({ name }) => [name, { answers: 0, errors: 0, inARow: 0, last: '' }]));
