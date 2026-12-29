@@ -6,7 +6,7 @@ branding:
 
 inputs:
   url:
-    description: Page or site to audit
+    description: Page or site to audit, or file or folder for the content command
     required: true
   command:
     description: seobear command that takes a URL first (crawl, audit, gsc:performance...)

@@ -1,3 +1,4 @@
+import { normalize, resolve } from 'node:path';
 import type { Command } from 'commander';
 import { Crux, cruxReport } from '../api/crux';
 import { contentDecay, MAX_MONTHS } from '../api/contentDecay';
@@ -6,6 +7,7 @@ import { lighthouse, LIGHTHOUSE_TIMEOUT_MS } from '../browser/lighthouse';
 import { HIT_PATTERNS } from '../browser/trackers';
 import { aiAccess } from '../commands/aiAccess';
 import { citabilityOf, citabilityReport } from '../commands/citability';
+import { contentReport, type Article } from '../commands/content';
 import { crawlCommand, siteReport, unreachableReport } from '../commands/crawl';
 import { linkSuggestions } from '../commands/linkSuggestions';
 import { planReport } from '../commands/plan';
@@ -15,7 +17,11 @@ import { readBaseline, readReport } from '../core/baseline';
 import type { Config } from '../core/config';
 import type { Finding, Report } from '../core/types';
 import { crawl, type CrawlDependencies, type CrawlOptions, type PageLoader, type Site } from '../crawl/crawler';
+import { readPages } from '../crawl/readPages';
+import { draftFiles, readDraft } from '../page/draft';
+import { hasWords } from '../page/keyword';
 import { EXIT_ERROR } from '../utils/exitCodes';
+import { groupBy } from '../utils/group';
 import { err, stripControl } from '../utils/output';
 import { bareHost, parseTarget, UsageError } from '../utils/target';
 import {
@@ -73,6 +79,25 @@ async function onPages(urls: string[], flags: NetworkOptions & RenderFlag & Trac
   const targets = urls.map((u) => parseTarget(u));
   if (new Set(targets.map((t) => t.host)).size > 1) throw new UsageError('All URLs must be on the same host');
   return withLoader(flags, targets[0], config, (_, loadPage) => task(targets.map((t) => t.href), loadPage));
+}
+
+/** Reads drafts, once each however their paths are written. One that cannot be read does not lose the others. */
+function readDrafts(files: string[], keyword: string | undefined): { articles: Article[]; failures: string[] } {
+  const articles: Article[] = [];
+  const failures: string[] = [];
+  for (const [first] of groupBy(files, (file) => resolve(file)).values()) {
+    const file = normalize(first);
+    try {
+      const draft = readDraft(file);
+      const isUsable = !draft.keyword || hasWords(draft.keyword);
+      if (!isUsable && !keyword) failures.push(`${file}: the keyword "${draft.keyword}" has no word to look for`);
+      articles.push({ page: draft.page, keyword: keyword ?? (isUsable ? draft.keyword : undefined) });
+    } catch (error) {
+      if (!(error as NodeJS.ErrnoException).code) throw error;
+      failures.push(`${file} cannot be read: ${(error as Error).message}`);
+    }
+  }
+  return { articles, failures };
 }
 
 function formatOf(file: string): 'html' | 'markdown' {
@@ -178,6 +203,34 @@ export function registerInsightCommands(program: Command): void {
         if (!live.length) throw new Error(`No page of ${site.origin} could be read`);
         const pages = live.filter((p) => !p.noindex && (!p.canonical || p.canonical === p.url));
         return citabilityReport(pages, site.origin, { minScore: o.minScore, limit: o.limit, truncated: site.truncated }, config);
+      });
+    }));
+
+  withReportOptions(
+    withRenderOption(withNetworkOptions(
+      program
+        .command('content <targets...>')
+        .description('Check the writing of articles, published or not: URLs, Markdown or HTML files, folders')
+        .option('--keyword <text>', 'topic that the article must make clear (default: "keyword" in the front matter)')
+        .option('--lang <code>', 'language of the text, fr or en to recognise plurals (default: the one of the page)'),
+    )),
+  ).action((targets: string[], o: ReportOptions & NetworkOptions & RenderFlag & TrackerFlag & { keyword?: string; lang?: string }) =>
+    runReport(o, async (config) => {
+      if (o.keyword !== undefined && !hasWords(o.keyword)) throw new UsageError('--keyword needs at least one word');
+      const drafts: string[] = [];
+      const urls: string[] = [];
+      for (const target of targets) {
+        const files = draftFiles(target);
+        if (files) drafts.push(...files);
+        else urls.push(target);
+      }
+      const { articles, failures } = readDrafts(drafts, o.keyword);
+      const target = targets.join(', ');
+      if (!urls.length) return contentReport(articles, target, { lang: o.lang, failures }, config);
+      return onPages(urls, o, config, async (list, loadPage) => {
+        const online = await readPages(list, loadPage);
+        const all = [...articles, ...online.pages.map((page) => ({ page, keyword: o.keyword }))];
+        return contentReport(all, target, { lang: o.lang, failures: [...failures, ...online.failures] }, config);
       });
     }));
 

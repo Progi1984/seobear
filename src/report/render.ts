@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { relative, resolve } from 'node:path';
 import { adviceFor } from '../core/advice';
 import type { Finding, PageChanges, Report, RuleMeta, Section, Severity, Table } from '../core/types';
 import { paint, stripControl as safe, type Color } from '../utils/output';
@@ -114,6 +115,11 @@ function renderSarif(report: Report, rules: RuleMeta[]): string {
   // The main site keeps no host, to compare a preview with production.
   const main = URL.canParse(report.target.split(', ')[0]) ? bareHost(new URL(report.target.split(', ')[0]).host) : '';
   const path = (url: string) => {
+    // Drafts are files of the repository.
+    if (report.command === 'content' && !/^https?:/.test(url)) {
+      const local = relative(process.cwd(), resolve(url));
+      return (local.startsWith('..') ? url : local).split(/[\\/]/).map(encodeURIComponent).join('/');
+    }
     try {
       const { host, pathname, search } = new URL(url);
       const local = `${pathname}${search}`.replace(/^\/+/, '') || 'index';

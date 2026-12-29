@@ -16,6 +16,11 @@ test('ignores scripts and separates blocks when counting words', () => {
   expect(page.text).toBe('one two');
   expect(page.wordCount).toBe(2);
   expect(countWords('東京は日本の首都です')).toBeGreaterThan(2);
+  // Long texts are read in pieces: no word is cut, and Node.js 20 stays fast.
+  const start = Date.now();
+  expect(countWords('déjà some words. '.repeat(20_000))).toBe(60_000);
+  expect(countWords('{%'.repeat(100_000))).toBe(0);
+  expect(Date.now() - start).toBeLessThan(3000);
 });
 
 test('does not mistake an SVG title for the page title', () => {
@@ -77,4 +82,12 @@ test('separates the content from menus and links', () => {
   expect(page.links.map((l) => l.inContent)).toEqual([false, true]);
   expect(page.mainText.replace(/[| ]+/g, ' ')).toBe('Title Some linked words here');
   expect(page.linkableText.split('|').map((part) => part.trim()).filter(Boolean)).toEqual(['Some', 'here']);
+});
+
+test('reads sentences outside of paragraphs, in order, without labels', () => {
+  const page = pageFrom(`<main><div>12 May 2024</div><div>First <b>bold</b> sentence.<br>Second one.<p>In a paragraph.</p>After it.</div>
+    <nav><div>Not this one.</div></nav><pre>Nor this one.</pre><h2>Title</h2><section><a href="/x"><p>In a link.</p></a></section><ul><li>Item.</li></ul></main>`);
+  expect(page.blocks.map((b) => `${b.type}: ${b.text}`)).toEqual([
+    'paragraph: First bold sentence. Second one.', 'paragraph: In a paragraph.', 'paragraph: After it.', 'heading: Title', 'paragraph: In a link.', 'list: Item.',
+  ]);
 });

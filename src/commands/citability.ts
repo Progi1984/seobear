@@ -2,7 +2,7 @@ import type { Config } from '../core/config';
 import { createReport, toFindings } from '../core/report';
 import type { Report, RuleMeta } from '../core/types';
 import type { PageLoader } from '../crawl/crawler';
-import { HttpError } from '../http/client';
+import { readPages } from '../crawl/readPages';
 import { auditCitability, countChecks, MIN_WORDS } from '../page/citability';
 import type { Page } from '../page/parse';
 
@@ -55,18 +55,6 @@ export function citabilityReport(pages: Page[], target: string, options: Citabil
 
 /** Scores pages one by one: a page that cannot be read does not lose the others. */
 export async function citabilityOf(urls: string[], loadPage: PageLoader, options: CitabilityOptions, config: Config): Promise<Report> {
-  const pages: Page[] = [];
-  const failures: string[] = [];
-  for (const url of urls) {
-    try {
-      const page = await loadPage(url);
-      if (page.status >= 300) failures.push(`${url} answers ${page.status}`);
-      else if (!page.isHtml) failures.push(`${url} is not an HTML page`);
-      else pages.push(page);
-    } catch (error) {
-      if (!(error instanceof HttpError)) throw error;
-      failures.push(error.message);
-    }
-  }
+  const { pages, failures } = await readPages(urls, loadPage);
   return citabilityReport(pages, urls.join(', '), { ...options, failures }, config);
 }

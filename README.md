@@ -31,6 +31,7 @@ This crawls the site and gives what to fix first, every problem found, the inter
 | Need | Commands |
 |---|---|
 | Audit | `report`, `crawl`, `audit`, `plan`, `links`, `schema`, `lighthouse`, `diff` |
+| Articles and drafts | `content` |
 | AI assistants | `citability`, `ai:access`, `ai:visibility`, `ai:trend`, `ai:sources` |
 | Search engines | `gsc:*`, `bing:*`, `crux`, `indexnow`, `rank` |
 | Open data | `backlinks`, `authority`, `keywords`, `content-gap`, `logs` |

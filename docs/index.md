@@ -21,6 +21,7 @@ This crawls the site, then gives what to fix first, every problem found, the int
 |---|---|
 | Find the problems of a site | [Audit a site](guide/audit.md) |
 | Know what to fix first, and share it | [Complete report and action plan](guide/report.md) |
+| Check an article before publishing it | [Write articles](guide/content.md) |
 | Measure speed and JavaScript | [JavaScript and Lighthouse](guide/browser.md) |
 | Fail a build when SEO gets worse | [Use in a CI](ci.md) |
 | Read clicks, positions and indexing | [Search Console, Bing and Core Web Vitals](guide/search-engines.md) |

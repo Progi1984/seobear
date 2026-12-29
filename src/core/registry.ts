@@ -11,6 +11,7 @@ import { LOG_RULES } from '../commands/logs';
 import { RANK_RULES } from '../commands/rank';
 import { SITE_RULES } from '../crawl/rules';
 import { CITABILITY_RULES } from '../page/citability';
+import { CONTENT_RULES } from '../page/content';
 import { PAGE_RULES, UNREACHABLE } from '../page/rules';
 import type { RuleMeta } from './types';
 
@@ -28,6 +29,7 @@ export const ALL_RULES: RuleMeta[] = [
   ...AI_RULES,
   ...AI_HISTORY_RULES,
   ...AI_ACCESS_RULES,
+  ...CONTENT_RULES,
   ...CITABILITY_RULES,
   ...CITABILITY_SCORE_RULES,
 ];
