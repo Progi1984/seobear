@@ -920,7 +920,7 @@
 <h1 id="rank-tracking">Rank tracking<a class="headerlink" href="#rank-tracking" title="Permanent link">&para;</a></h1>
 <div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>rank<span class="w"> </span>example.com<span class="w"> </span>--file<span class="w"> </span>keywords.txt<span class="w"> </span>--history<span class="w"> </span>ranks.jsonl
 </code></pre></div>
-<p>Each run adds a line per keyword to the history, and reports the keywords that disappear, or lose <code>--drop</code> positions since the last run or since their best position of the last 30 days.</p>
+<p>Each run adds a line per keyword to the history, and reports the keywords that disappear, or lose <code>--drop</code> positions since the last run or since their best position of the last 30 days. When the file can no longer be written, the results are shown and the command ends with the code 2.</p>
 <ul>
 <li><code>--source gsc</code> (default, free): average position of the last week in Search Console, for all countries and languages.</li>
 <li><code>--source dataforseo</code>: live Google results, for any site, in the market given by <code>--location</code> and <code>--lang</code>. Each page of 10 results is billed: the default <code>--depth 50</code> costs up to five pages per keyword.</li>
