@@ -2,3 +2,13 @@
 .md-typeset table td:first-child code {
   white-space: nowrap;
 }
+
+/* The theme has no link color for "blue grey". Green of the logo, readable on each background. */
+[data-md-color-scheme="default"][data-md-color-primary="blue-grey"][data-md-color-accent="teal"] {
+  --md-typeset-a-color: #00796b;
+  --md-accent-fg-color: #004d40;
+}
+[data-md-color-scheme="slate"][data-md-color-primary="blue-grey"][data-md-color-accent="teal"] {
+  --md-typeset-a-color: #4dd0a1;
+  --md-accent-fg-color: #a7ffeb;
+}

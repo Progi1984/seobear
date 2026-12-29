@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="seobear">
+  <title>seobear</title>
+  <!-- Light outline, only visible on dark backgrounds -->
+  <g fill="#eceff1"><circle cx="60" cy="60" r="44"/><circle cx="196" cy="60" r="44"/><rect x="16" y="36" width="224" height="204" rx="64"/></g>
+  <!-- Head -->
+  <g fill="#263238"><circle cx="60" cy="60" r="36"/><circle cx="196" cy="60" r="36"/><rect x="24" y="44" width="208" height="188" rx="56"/></g>
+  <g fill="#4dd0a1"><circle cx="58" cy="56" r="14"/><circle cx="198" cy="56" r="14"/></g>
+  <!-- Eyes: a command prompt -->
+  <path d="M68 100l28 22-28 22M156 142h36" fill="none" stroke="#4dd0a1" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Muzzle -->
+  <ellipse cx="128" cy="182" rx="40" ry="30" fill="#eceff1"/>
+  <path d="M112 166h32c5 0 7 5 4 9l-14 14c-3 3-9 3-12 0l-14-14c-3-4-1-9 4-9z" fill="#263238"/>
+</svg>
