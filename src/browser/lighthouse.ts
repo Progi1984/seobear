@@ -33,6 +33,8 @@ interface LighthouseResult {
   audits: Record<string, { id: string; title: string; score: number | null; numericValue?: number; displayValue?: string; details?: { items?: Record<string, unknown>[] } }>;
 }
 
+export const LIGHTHOUSE_TIMEOUT_MS = 180_000;
+
 export interface LighthouseOptions {
   runs: number;
   /** For each run. */

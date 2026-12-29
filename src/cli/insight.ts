@@ -1,20 +1,25 @@
 import type { Command } from 'commander';
 import { Crux, cruxReport } from '../api/crux';
-import { periods, SearchConsole, siteProperty } from '../api/searchConsole';
+import { contentDecay, MAX_MONTHS } from '../api/contentDecay';
+import { gscPerformance, periods, SearchConsole, siteProperty } from '../api/searchConsole';
+import { lighthouse, LIGHTHOUSE_TIMEOUT_MS } from '../browser/lighthouse';
+import { HIT_PATTERNS } from '../browser/trackers';
 import { aiAccess } from '../commands/aiAccess';
 import { citabilityOf, citabilityReport } from '../commands/citability';
-import { crawlCommand } from '../commands/crawl';
+import { crawlCommand, siteReport, unreachableReport } from '../commands/crawl';
 import { linkSuggestions } from '../commands/linkSuggestions';
 import { planReport } from '../commands/plan';
 import { schemaReport } from '../commands/schema';
-import { readReport } from '../core/baseline';
+import { fullReport, readAdded, type Extras } from '../commands/siteReport';
+import { readBaseline, readReport } from '../core/baseline';
 import type { Config } from '../core/config';
 import type { Finding, Report } from '../core/types';
-import { crawl, type PageLoader, type Site } from '../crawl/crawler';
-import { stripControl } from '../utils/output';
+import { crawl, type CrawlDependencies, type CrawlOptions, type PageLoader, type Site } from '../crawl/crawler';
+import { EXIT_ERROR } from '../utils/exitCodes';
+import { err, stripControl } from '../utils/output';
 import { bareHost, parseTarget, UsageError } from '../utils/target';
 import {
-  crawlOptions, crawlProgress, createClient, percentage, positiveInt, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
+  checkWritable, collect, crawlOptions, crawlProgress, createClient, percentage, positiveInt, publish, readConfig, validateReportOptions, withBaselineOption, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
   type CrawlFlags, type NetworkOptions, type RenderFlag, type ReportOptions, type TrackerFlag,
 } from './options';
 import { runReport } from './search';
@@ -68,6 +73,27 @@ async function onPages(urls: string[], flags: NetworkOptions & RenderFlag & Trac
   return withLoader(flags, targets[0], config, (_, loadPage) => task(targets.map((t) => t.href), loadPage));
 }
 
+function formatOf(file: string): 'html' | 'markdown' {
+  if (/\.html?$/i.test(file)) return 'html';
+  if (/\.(md|markdown)$/i.test(file)) return 'markdown';
+  throw new UsageError(`Unknown extension for ${file}: expected .html or .md`);
+}
+
+const DEFAULT_OUTPUT = 'seobear-report.html';
+
+/** Crawls a site. One that cannot be opened by its own fault still has a report. */
+async function crawlOrDefect(start: URL, options: CrawlOptions, dependencies: CrawlDependencies, config: Config): Promise<{ report: Report; site?: Site }> {
+  let site: Site;
+  try {
+    site = await crawl(start.href, options, dependencies);
+  } catch (error) {
+    const report = unreachableReport(error, start, config);
+    if (!report) throw error;
+    return { report };
+  }
+  return { report: siteReport(site, start.href, config), site };
+}
+
 export function registerInsightCommands(program: Command): void {
   withReportOptions(
     withRenderOption(withNetworkOptions(program.command('schema <urls...>').description('Propose the JSON-LD that pages lack, from their own content'))),
@@ -82,6 +108,57 @@ export function registerInsightCommands(program: Command): void {
       }
       return report;
     }));
+
+  withBaselineOption(withSiteOptions(
+    program
+      .command('report <url>')
+      .description('Complete audit of a site, in the terminal and in HTML or Markdown files: action plan, problems, internal links, AI assistants, and more with options')
+      .option('--output <file>', `file to write, .html or .md (repeatable; ${DEFAULT_OUTPUT} when the report is only for the terminal)`, collect)
+      .option('--gsc <property>', 'add Search Console: traffic, drops, declining pages')
+      .option('--crux', 'add the Core Web Vitals of real visitors')
+      .option('--lighthouse', 'add Lighthouse on the start page')
+      .option('--add <report.json>', 'add the saved JSON report of another command (repeatable)', collect)
+      .option('--no-ai-access', 'do not open the start page as AI robots do'),
+  )).action(async (url: string, o: SiteFlags & { output?: string[]; gsc?: string; crux?: boolean; lighthouse?: boolean; add?: string[]; aiAccess: boolean }) => {
+    validateReportOptions(o);
+    const outputs = (o.output ?? (o.format === 'console' && !o.report ? [DEFAULT_OUTPUT] : [])).map((file) => ({ file, format: formatOf(file) }));
+    for (const { file } of outputs) checkWritable(file);
+    const config = readConfig(o);
+    const start = parseTarget(url);
+    const baseline = o.baseline ? readBaseline(o.baseline) : undefined;
+    // What may fail comes before the crawl.
+    const extras: Extras = { added: (o.add ?? []).map(readAdded), failures: [] };
+    const crux = o.crux ? new Crux() : undefined;
+    if (o.gsc) {
+      const gsc = new SearchConsole();
+      extras.traffic = await gsc.query(siteProperty(o.gsc), periods(28).current, ['page']);
+      extras.performance = await gscPerformance(gsc, o.gsc, { days: 28, dimensions: ['query'], limit: Infinity, dropPercent: 30, minClicks: 10 }, config);
+      extras.decay = await contentDecay(gsc, o.gsc, { months: MAX_MONTHS, dropPercent: 30, minClicks: 20, limit: Infinity }, config);
+    }
+    if (o.lighthouse) {
+      const blocked = o.allowTrackers ? [] : [...HIT_PATTERNS, ...config.blockTrackers];
+      const { report, failures } = await lighthouse([start], { runs: 3, timeoutMs: LIGHTHOUSE_TIMEOUT_MS, desktop: false, blocked, minimum: {} }, config);
+      if (failures.length) throw new Error(failures.join('\n'));
+      extras.lighthouse = report;
+    }
+    const { onProgress, clear } = crawlProgress();
+    const report = await withLoader(o, start, config, async (client, loadPage) => {
+      const crawled = await crawlOrDefect(start, crawlOptions(o, config), { client, loadPage, onProgress }, config);
+      if (crux) {
+        // The start page may redirect to another host, such as www: the only one with data.
+        try {
+          extras.crux = await cruxReport(crux, [new URL(crawled.site?.origin ?? start.origin)], { origin: true, history: false }, config);
+        } catch (error) {
+          extras.failures.push(`Core Web Vitals: ${(error as Error).message}`);
+        }
+      }
+      return fullReport(crawled, client, extras, { baseline, testRobots: o.aiAccess }, config);
+    }).finally(clear);
+    publish(report, { ...o, report: [...(o.report ?? []), ...outputs.map(({ file, format }) => `${format}=${file}`)] }, config);
+    if (outputs.length) process.stderr.write(`Report written to ${outputs.map(({ file }) => file).join(', ')}\n`);
+    report.failures?.forEach(err);
+    if (report.failures?.length) process.exitCode = EXIT_ERROR;
+  });
 
   withSiteOptions(
     program

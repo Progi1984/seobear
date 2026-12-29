@@ -24,6 +24,18 @@ export interface Table {
   rows: (string | number)[][];
 }
 
+/** Part of a report made of several ones. */
+export interface Section {
+  title: string;
+  intro: string;
+  stats: Record<string, string | number>;
+  table?: Table;
+  /** Rows left out of the table. */
+  hidden?: number;
+  /** Why the part is missing. */
+  error?: string;
+}
+
 export interface Report {
   tool: 'seobear';
   version: string;
@@ -37,6 +49,8 @@ export interface Report {
   table?: Table;
   /** What could not be read: the rest of the report is valid, but incomplete. */
   failures?: string[];
+  /** Parts of the `report` command. */
+  sections?: Section[];
   /** Extra machine readable output of the command. */
   data?: Record<string, unknown>;
 }
