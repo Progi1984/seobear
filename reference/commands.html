@@ -1,0 +1,2943 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Every seobear command with its arguments and options, generated from the code.">
+      
+      
+      
+        <link rel="canonical" href="https://progi1984.github.io/seobear/reference/commands.html">
+      
+      
+        <link rel="prev" href="../ahrefs.html">
+      
+      
+        <link rel="next" href="rules.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-ProperDocs 1.6.7, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Commands - seobear</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="seobear">
+  <meta property="og:title" content="Commands">
+  <meta property="og:description" content="Every seobear command with its arguments and options, generated from the code.">
+  <meta property="og:url" content="https://progi1984.github.io/seobear/reference/commands.html">
+  <meta name="twitter:card" content="summary">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="brown" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#commands" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="seobear" class="md-header__button md-logo" aria-label="seobear" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            seobear
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Commands
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="brown" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="brown" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Progi1984/seobear" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Progi1984/seobear
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="seobear" class="md-nav__button md-logo" aria-label="seobear" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    seobear
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Progi1984/seobear" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Progi1984/seobear
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/audit.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit a site
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/report.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Report and action plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/browser.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JavaScript and Lighthouse
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/search-engines.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Search engines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/open-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backlinks and keywords
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/rank.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rank tracking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI assistants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/paid.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paid data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/statistics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clean statistics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use in a CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ahrefs.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compared with Ahrefs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="commands.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#audit-a-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audit a site
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Audit a site">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        audit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#crawl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        crawl
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lighthouse" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        lighthouse
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        diff
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        schema
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        report
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        links
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        plan
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#domain-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Domain checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Domain checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doctorhttps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        doctor:https
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doctorwww" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        doctor:www
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ai-assistants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AI assistants
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AI assistants">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#aivisibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ai:visibility
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#aitrend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ai:trend
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#aisources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ai:sources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#citability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        citability
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#aiaccess" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ai:access
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#search-engines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Search engines
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Search engines">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gscsites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gsc:sites
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gscperformance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gsc:performance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gscinspect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gsc:inspect
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gscdecay" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gsc:decay
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gscsitemaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gsc:sitemaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#crux" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        crux
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bingsites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bing:sites
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bingperformance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bing:performance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bingbacklinks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bing:backlinks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bingcrawl-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bing:crawl-issues
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#indexnow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        indexnow
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rank" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rank
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open data
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Open data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#authority" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        authority
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#backlinks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        backlinks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keywords" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        keywords
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#content-gap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        content-gap
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        logs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#paid-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Paid data
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Paid data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#paidkeywords" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        paid:keywords
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paidorganic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        paid:organic
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paidcompetitors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        paid:competitors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paidbacklinks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        paid:backlinks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paidmentions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        paid:mentions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#common-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common options
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#audit-a-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audit a site
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Audit a site">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        audit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#crawl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        crawl
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lighthouse" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        lighthouse
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        diff
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        schema
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        report
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        links
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        plan
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#domain-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Domain checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Domain checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#doctorhttps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        doctor:https
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doctorwww" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        doctor:www
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ai-assistants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AI assistants
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AI assistants">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#aivisibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ai:visibility
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#aitrend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ai:trend
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#aisources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ai:sources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#citability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        citability
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#aiaccess" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ai:access
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#search-engines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Search engines
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Search engines">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gscsites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gsc:sites
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gscperformance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gsc:performance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gscinspect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gsc:inspect
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gscdecay" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gsc:decay
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gscsitemaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gsc:sitemaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#crux" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        crux
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bingsites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bing:sites
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bingperformance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bing:performance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bingbacklinks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bing:backlinks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bingcrawl-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bing:crawl-issues
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#indexnow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        indexnow
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rank" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rank
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open data
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Open data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#authority" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        authority
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#backlinks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        backlinks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keywords" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        keywords
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#content-gap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        content-gap
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        logs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#paid-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Paid data
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Paid data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#paidkeywords" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        paid:keywords
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paidorganic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        paid:organic
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paidcompetitors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        paid:competitors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paidbacklinks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        paid:backlinks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paidmentions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        paid:mentions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#common-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common options
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h1>
+<p>Generated from the code. <code>seobear &lt;command&gt; --help</code> gives the same information in the terminal.</p>
+<h2 id="audit-a-site">Audit a site<a class="headerlink" href="#audit-a-site" title="Permanent link">&para;</a></h2>
+<h3 id="audit">audit<a class="headerlink" href="#audit" title="Permanent link">&para;</a></h3>
+<p>Audit one or more pages, without crawling.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>audit<span class="w"> </span>&lt;urls...&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--baseline &lt;file&gt;</code></td>
+<td>JSON report of a previous run: only report what is new</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code>, <code>--allow-trackers</code>, <code>--render</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="crawl">crawl<a class="headerlink" href="#crawl" title="Permanent link">&para;</a></h3>
+<p>Crawl a site and audit every page, link and sitemap.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>crawl<span class="w"> </span>&lt;url&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--baseline &lt;file&gt;</code></td>
+<td>JSON report of a previous run: only report what is new</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code>, <code>--allow-trackers</code>, <code>--render</code>, <code>--max-pages</code>, <code>--max-depth</code>, <code>--concurrency</code>, <code>--delay</code>, <code>--include</code>, <code>--exclude</code>, <code>--ignore-robots</code>, <code>--no-external</code>, <code>--no-resources</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code>, <code>--resume</code></p>
+<h3 id="lighthouse">lighthouse<a class="headerlink" href="#lighthouse" title="Permanent link">&para;</a></h3>
+<p>Measure pages with Lighthouse (needs Lighthouse and Chrome).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>lighthouse<span class="w"> </span>&lt;urls...&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--runs &lt;n&gt;</code></td>
+<td>runs per page, the median one is kept. Default: <code>3</code>.</td>
+</tr>
+<tr>
+<td><code>--timeout &lt;ms&gt;</code></td>
+<td>time allowed for each run. Default: <code>180000</code>.</td>
+</tr>
+<tr>
+<td><code>--desktop</code></td>
+<td>emulate a desktop instead of a phone</td>
+</tr>
+<tr>
+<td><code>--max-js &lt;kb&gt;</code></td>
+<td>fail when the page loads more JavaScript, trackers included</td>
+</tr>
+<tr>
+<td><code>--min-performance &lt;score&gt;</code></td>
+<td>fail below this score, from 0 to 100</td>
+</tr>
+<tr>
+<td><code>--min-accessibility &lt;score&gt;</code></td>
+<td>fail below this score, from 0 to 100</td>
+</tr>
+<tr>
+<td><code>--min-best-practices &lt;score&gt;</code></td>
+<td>fail below this score, from 0 to 100</td>
+</tr>
+<tr>
+<td><code>--min-seo &lt;score&gt;</code></td>
+<td>fail below this score, from 0 to 100</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--allow-trackers</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="diff">diff<a class="headerlink" href="#diff" title="Permanent link">&para;</a></h3>
+<p>Compare two JSON reports: new and fixed problems, changed pages.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>diff<span class="w"> </span>&lt;before.json&gt;<span class="w"> </span>&lt;after.json&gt;
+</code></pre></div>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="schema">schema<a class="headerlink" href="#schema" title="Permanent link">&para;</a></h3>
+<p>Propose the JSON-LD that pages lack, from their own content.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>schema<span class="w"> </span>&lt;urls...&gt;
+</code></pre></div>
+<p><a href="#common-options">Common options</a>: <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code>, <code>--allow-trackers</code>, <code>--render</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="report">report<a class="headerlink" href="#report" title="Permanent link">&para;</a></h3>
+<p>Complete audit of a site, in the terminal and in HTML or Markdown files: action plan, problems, internal links, AI assistants, and more with options.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>report<span class="w"> </span>&lt;url&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--output &lt;file&gt;</code></td>
+<td>file to write, .html or .md (repeatable; seobear-report.html when the report is only for the terminal)</td>
+</tr>
+<tr>
+<td><code>--gsc &lt;property&gt;</code></td>
+<td>add Search Console: traffic, drops, declining pages</td>
+</tr>
+<tr>
+<td><code>--crux</code></td>
+<td>add the Core Web Vitals of real visitors</td>
+</tr>
+<tr>
+<td><code>--lighthouse</code></td>
+<td>add Lighthouse on the start page</td>
+</tr>
+<tr>
+<td><code>--add &lt;report.json&gt;</code></td>
+<td>add the saved JSON report of another command (repeatable)</td>
+</tr>
+<tr>
+<td><code>--no-ai-access</code></td>
+<td>do not open the start page as AI robots do</td>
+</tr>
+<tr>
+<td><code>--baseline &lt;file&gt;</code></td>
+<td>JSON report of a previous run: only report what is new</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code>, <code>--allow-trackers</code>, <code>--render</code>, <code>--max-pages</code>, <code>--max-depth</code>, <code>--concurrency</code>, <code>--delay</code>, <code>--include</code>, <code>--exclude</code>, <code>--ignore-robots</code>, <code>--no-external</code>, <code>--no-resources</code>, <code>--resume</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="links">links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h3>
+<p>Internal links to add: pages that mention the topic of another one without linking to it.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>links<span class="w"> </span>&lt;url&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--per-page &lt;n&gt;</code></td>
+<td>suggestions for each target page. Default: <code>5</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--limit</code>, <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code>, <code>--allow-trackers</code>, <code>--render</code>, <code>--max-pages</code>, <code>--max-depth</code>, <code>--concurrency</code>, <code>--delay</code>, <code>--include</code>, <code>--exclude</code>, <code>--ignore-robots</code>, <code>--no-external</code>, <code>--no-resources</code>, <code>--resume</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="plan">plan<a class="headerlink" href="#plan" title="Permanent link">&para;</a></h3>
+<p>What to fix first: crawl, weighted by the traffic of each page and the work needed.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>plan<span class="w"> </span>&lt;url&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--crawl &lt;report.json&gt;</code></td>
+<td>use the JSON report of a previous crawl</td>
+</tr>
+<tr>
+<td><code>--gsc &lt;property&gt;</code></td>
+<td>weight pages with Search Console, and add ranking opportunities</td>
+</tr>
+<tr>
+<td><code>--crux</code></td>
+<td>add the Core Web Vitals of real visitors</td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>actions to display. Default: <code>20</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code>, <code>--allow-trackers</code>, <code>--render</code>, <code>--max-pages</code>, <code>--max-depth</code>, <code>--concurrency</code>, <code>--delay</code>, <code>--include</code>, <code>--exclude</code>, <code>--ignore-robots</code>, <code>--no-external</code>, <code>--no-resources</code>, <code>--resume</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="rules">rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h3>
+<p>List the audit rules.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>rules
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--json</code></td>
+<td>JSON output</td>
+</tr>
+</tbody>
+</table>
+<h2 id="domain-checks">Domain checks<a class="headerlink" href="#domain-checks" title="Permanent link">&para;</a></h2>
+<h3 id="doctorhttps">doctor:https<a class="headerlink" href="#doctorhttps" title="Permanent link">&para;</a></h3>
+<p>Check that HTTP redirects to HTTPS.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>doctor:https<span class="w"> </span>&lt;domain&gt;
+</code></pre></div>
+<p><a href="#common-options">Common options</a>: <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code></p>
+<h3 id="doctorwww">doctor:www<a class="headerlink" href="#doctorwww" title="Permanent link">&para;</a></h3>
+<p>Check that www and non-www end on a single host.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>doctor:www<span class="w"> </span>&lt;domain&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--prefer &lt;host&gt;</code></td>
+<td>host expected. One of <code>any</code>, <code>www</code>, <code>apex</code>. Default: <code>any</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code></p>
+<h2 id="ai-assistants">AI assistants<a class="headerlink" href="#ai-assistants" title="Permanent link">&para;</a></h2>
+<h3 id="aivisibility">ai:visibility<a class="headerlink" href="#aivisibility" title="Permanent link">&para;</a></h3>
+<p>Ask AI assistants questions and check whether they mention and cite you (billed by each provider).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>ai:visibility<span class="w"> </span>&lt;site&gt;<span class="w"> </span><span class="o">[</span>prompts...<span class="o">]</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--brand &lt;name&gt;</code></td>
+<td>name to look for in the answers</td>
+</tr>
+<tr>
+<td><code>--assistant &lt;provider:model&gt;</code></td>
+<td>openai:&lt;model&gt;, anthropic:&lt;model&gt; or perplexity:&lt;effort&gt; (repeatable)</td>
+</tr>
+<tr>
+<td><code>--competitor &lt;name&gt;</code></td>
+<td>competitor to look for (repeatable)</td>
+</tr>
+<tr>
+<td><code>--file &lt;file&gt;</code></td>
+<td>prompts, one per line</td>
+</tr>
+<tr>
+<td><code>--runs &lt;n&gt;</code></td>
+<td>ask each question several times, as answers vary; each one is billed. Default: <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>--history &lt;file&gt;</code></td>
+<td>JSON Lines file where results are kept, to report real drops</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="aitrend">ai:trend<a class="headerlink" href="#aitrend" title="Permanent link">&para;</a></h3>
+<p>Visibility in AI assistants over time, telling real changes from chance.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>ai:trend<span class="w"> </span>&lt;history&gt;
+</code></pre></div>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="aisources">ai:sources<a class="headerlink" href="#aisources" title="Permanent link">&para;</a></h3>
+<p>Sites that AI assistants cite, from JSON reports of ai:visibility: where to be present.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>ai:sources<span class="w"> </span>&lt;reports...&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--check</code></td>
+<td>read the cited pages to see whether they name the brand</td>
+</tr>
+<tr>
+<td><code>--max-pages &lt;n&gt;</code></td>
+<td>pages to read with --check. Default: <code>50</code>.</td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>sites to display. Default: <code>30</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="citability">citability<a class="headerlink" href="#citability" title="Permanent link">&para;</a></h3>
+<p>How easy pages are to quote for AI assistants: direct answers, clear sections, figures, sources.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>citability<span class="w"> </span>&lt;urls...&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--site</code></td>
+<td>crawl the site from the URL and score every page</td>
+</tr>
+<tr>
+<td><code>--min-score &lt;n&gt;</code></td>
+<td>fail when a page scores less, up to 100</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--limit</code>, <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code>, <code>--allow-trackers</code>, <code>--render</code>, <code>--max-pages</code>, <code>--max-depth</code>, <code>--concurrency</code>, <code>--delay</code>, <code>--include</code>, <code>--exclude</code>, <code>--ignore-robots</code>, <code>--no-external</code>, <code>--no-resources</code>, <code>--resume</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="aiaccess">ai:access<a class="headerlink" href="#aiaccess" title="Permanent link">&para;</a></h3>
+<p>What AI robots really get: robots.txt, firewall and content, compared with a visitor.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>ai:access<span class="w"> </span>&lt;url&gt;
+</code></pre></div>
+<p><a href="#common-options">Common options</a>: <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h2 id="search-engines">Search engines<a class="headerlink" href="#search-engines" title="Permanent link">&para;</a></h2>
+<h3 id="gscsites">gsc:sites<a class="headerlink" href="#gscsites" title="Permanent link">&para;</a></h3>
+<p>Search Console: list the properties you can read.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>gsc:sites
+</code></pre></div>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="gscperformance">gsc:performance<a class="headerlink" href="#gscperformance" title="Permanent link">&para;</a></h3>
+<p>Search Console: clicks, positions, drops, opportunities and cannibalization.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>gsc:performance<span class="w"> </span>&lt;site&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--days &lt;n&gt;</code></td>
+<td>length of the period, compared with the previous one. Default: <code>28</code>.</td>
+</tr>
+<tr>
+<td><code>--by &lt;dimensions&gt;</code></td>
+<td>comma separated: query, page, country, device, date, searchAppearance. Default: <code>query</code>.</td>
+</tr>
+<tr>
+<td><code>--drop &lt;percent&gt;</code></td>
+<td>report losses of clicks above this share. Default: <code>30</code>.</td>
+</tr>
+<tr>
+<td><code>--min-clicks &lt;n&gt;</code></td>
+<td>ignore rows with fewer clicks before. Default: <code>10</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--limit</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="gscinspect">gsc:inspect<a class="headerlink" href="#gscinspect" title="Permanent link">&para;</a></h3>
+<p>Search Console: check that Google indexed the URLs.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>gsc:inspect<span class="w"> </span>&lt;site&gt;<span class="w"> </span><span class="o">[</span>urls...<span class="o">]</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--file &lt;file&gt;</code></td>
+<td>read URLs from a file, one per line</td>
+</tr>
+<tr>
+<td><code>--sitemap &lt;url&gt;</code></td>
+<td>read URLs from a sitemap</td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>URLs to send. Default: <code>200</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="gscdecay">gsc:decay<a class="headerlink" href="#gscdecay" title="Permanent link">&para;</a></h3>
+<p>Search Console: pages losing clicks for months, and why.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>gsc:decay<span class="w"> </span>&lt;site&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--months &lt;n&gt;</code></td>
+<td>months to read, up to 15, needed to tell seasons apart. Default: <code>15</code>.</td>
+</tr>
+<tr>
+<td><code>--drop &lt;percent&gt;</code></td>
+<td>loss since the best period. Default: <code>30</code>.</td>
+</tr>
+<tr>
+<td><code>--min-clicks &lt;n&gt;</code></td>
+<td>monthly clicks at best. Default: <code>20</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--limit</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="gscsitemaps">gsc:sitemaps<a class="headerlink" href="#gscsitemaps" title="Permanent link">&para;</a></h3>
+<p>Search Console: state of the submitted sitemaps.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>gsc:sitemaps<span class="w"> </span>&lt;site&gt;
+</code></pre></div>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="crux">crux<a class="headerlink" href="#crux" title="Permanent link">&para;</a></h3>
+<p>Chrome UX Report: Core Web Vitals of real visitors.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>crux<span class="w"> </span>&lt;urls...&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--origin</code></td>
+<td>whole site instead of the page</td>
+</tr>
+<tr>
+<td><code>--history</code></td>
+<td>last 25 periods, and regressions</td>
+</tr>
+<tr>
+<td><code>--device &lt;device&gt;</code></td>
+<td>only this device. One of <code>phone</code>, <code>desktop</code>, <code>tablet</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="bingsites">bing:sites<a class="headerlink" href="#bingsites" title="Permanent link">&para;</a></h3>
+<p>Bing Webmaster Tools: list your sites.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>bing:sites
+</code></pre></div>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="bingperformance">bing:performance<a class="headerlink" href="#bingperformance" title="Permanent link">&para;</a></h3>
+<p>Bing Webmaster Tools: clicks and positions.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>bing:performance<span class="w"> </span>&lt;site&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--by &lt;dimension&gt;</code></td>
+<td>group by. One of <code>query</code>, <code>page</code>. Default: <code>query</code>.</td>
+</tr>
+<tr>
+<td><code>--days &lt;n&gt;</code></td>
+<td>length of the period. Default: <code>28</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--limit</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="bingbacklinks">bing:backlinks<a class="headerlink" href="#bingbacklinks" title="Permanent link">&para;</a></h3>
+<p>Bing Webmaster Tools: backlinks with their anchor.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>bing:backlinks<span class="w"> </span>&lt;site&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--pages &lt;n&gt;</code></td>
+<td>pages of the site to look up. Default: <code>20</code>.</td>
+</tr>
+<tr>
+<td><code>--per-page &lt;n&gt;</code></td>
+<td>backlinks to list for each page. Default: <code>100</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="bingcrawl-issues">bing:crawl-issues<a class="headerlink" href="#bingcrawl-issues" title="Permanent link">&para;</a></h3>
+<p>Bing Webmaster Tools: pages Bing cannot crawl.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>bing:crawl-issues<span class="w"> </span>&lt;site&gt;
+</code></pre></div>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="indexnow">indexnow<a class="headerlink" href="#indexnow" title="Permanent link">&para;</a></h3>
+<p>Tell Bing, Yandex... that pages changed (needs INDEXNOW_KEY).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>indexnow<span class="w"> </span><span class="o">[</span>urls...<span class="o">]</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--file &lt;file&gt;</code></td>
+<td>read URLs from a file, one per line</td>
+</tr>
+<tr>
+<td><code>--sitemap &lt;url&gt;</code></td>
+<td>read URLs from a sitemap</td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>URLs to send. Default: <code>10000</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="rank">rank<a class="headerlink" href="#rank" title="Permanent link">&para;</a></h3>
+<p>Track the position of keywords, and report the ones that fall.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>rank<span class="w"> </span>&lt;site&gt;<span class="w"> </span><span class="o">[</span>keywords...<span class="o">]</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--source &lt;source&gt;</code></td>
+<td>gsc is free, dataforseo reads live results and is billed. One of <code>gsc</code>, <code>dataforseo</code>. Default: <code>gsc</code>.</td>
+</tr>
+<tr>
+<td><code>--file &lt;file&gt;</code></td>
+<td>keywords, one per line</td>
+</tr>
+<tr>
+<td><code>--history &lt;file&gt;</code></td>
+<td>JSON Lines file where positions are kept between runs</td>
+</tr>
+<tr>
+<td><code>--drop &lt;n&gt;</code></td>
+<td>report keywords that lose this many positions. Default: <code>3</code>.</td>
+</tr>
+<tr>
+<td><code>--depth &lt;n&gt;</code></td>
+<td>results to read with dataforseo, each page of 10 is billed. Default: <code>50</code>.</td>
+</tr>
+<tr>
+<td><code>--location &lt;name&gt;</code></td>
+<td>country or city, as named by DataForSEO. Default: <code>United States</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--lang</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h2 id="open-data">Open data<a class="headerlink" href="#open-data" title="Permanent link">&para;</a></h2>
+<h3 id="authority">authority<a class="headerlink" href="#authority" title="Permanent link">&para;</a></h3>
+<p>Authority of domains in the Common Crawl web graph (reads up to 2.5 GB, then cached).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>authority<span class="w"> </span>&lt;domains...&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--release &lt;id&gt;</code></td>
+<td>Common Crawl web graph (default: the one of --graph-dir, or the latest)</td>
+</tr>
+<tr>
+<td><code>--graph-dir &lt;dir&gt;</code></td>
+<td>folder with graph files already downloaded</td>
+</tr>
+<tr>
+<td><code>--cache-dir &lt;dir&gt;</code></td>
+<td>where results are kept (default: ~/.cache/seobear)</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="backlinks">backlinks<a class="headerlink" href="#backlinks" title="Permanent link">&para;</a></h3>
+<p>Domains linking to a domain, from Common Crawl (reads about 8 GB, then cached).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>backlinks<span class="w"> </span>&lt;domain&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--compare &lt;domain&gt;</code></td>
+<td>list domains linking to this competitor and not to you (repeatable)</td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>rows to display. Default: <code>100</code>.</td>
+</tr>
+<tr>
+<td><code>--release &lt;id&gt;</code></td>
+<td>Common Crawl web graph (default: the one of --graph-dir, or the latest)</td>
+</tr>
+<tr>
+<td><code>--graph-dir &lt;dir&gt;</code></td>
+<td>folder with graph files already downloaded</td>
+</tr>
+<tr>
+<td><code>--cache-dir &lt;dir&gt;</code></td>
+<td>where results are kept (default: ~/.cache/seobear)</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="keywords">keywords<a class="headerlink" href="#keywords" title="Permanent link">&para;</a></h3>
+<p>Keyword ideas from Google and Bing autocompletion.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>keywords<span class="w"> </span>&lt;seeds...&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--country &lt;code&gt;</code></td>
+<td>country. Default: <code>us</code>.</td>
+</tr>
+<tr>
+<td><code>--deep</code></td>
+<td>also try each letter of the alphabet</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--lang</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="content-gap">content-gap<a class="headerlink" href="#content-gap" title="Permanent link">&para;</a></h3>
+<p>Topics that competitors cover and that your site never mentions.</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>content-gap<span class="w"> </span>&lt;url&gt;<span class="w"> </span>&lt;competitors...&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--min-competitors &lt;n&gt;</code></td>
+<td>competitors that must cover the topic. Default: <code>1</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--limit</code>, <code>--timeout</code>, <code>--user-agent</code>, <code>--header</code>, <code>--auth</code>, <code>--insecure</code>, <code>--allow-trackers</code>, <code>--render</code>, <code>--max-pages</code>, <code>--max-depth</code>, <code>--concurrency</code>, <code>--delay</code>, <code>--include</code>, <code>--exclude</code>, <code>--ignore-robots</code>, <code>--no-external</code>, <code>--no-resources</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="logs">logs<a class="headerlink" href="#logs" title="Permanent link">&para;</a></h3>
+<p>Visits of search and AI robots in Apache/nginx access logs (.gz supported).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>logs<span class="w"> </span>&lt;files...&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--crawl &lt;report.json&gt;</code></td>
+<td>JSON report of a crawl: list the pages Googlebot never visited</td>
+</tr>
+<tr>
+<td><code>--verify</code></td>
+<td>unmask fake robots with reverse DNS</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h2 id="paid-data">Paid data<a class="headerlink" href="#paid-data" title="Permanent link">&para;</a></h2>
+<h3 id="paidkeywords">paid:keywords<a class="headerlink" href="#paidkeywords" title="Permanent link">&para;</a></h3>
+<p>DataForSEO: volume, difficulty and CPC (billed).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>paid:keywords<span class="w"> </span><span class="o">[</span>keywords...<span class="o">]</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--file &lt;file&gt;</code></td>
+<td>keywords, one per line</td>
+</tr>
+<tr>
+<td><code>--location &lt;name&gt;</code></td>
+<td>country or city, as named by DataForSEO. Default: <code>United States</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--lang</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="paidorganic">paid:organic<a class="headerlink" href="#paidorganic" title="Permanent link">&para;</a></h3>
+<p>DataForSEO: keywords and estimated traffic of any site (billed).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>paid:organic<span class="w"> </span>&lt;domain&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>keywords. Default: <code>100</code>.</td>
+</tr>
+<tr>
+<td><code>--location &lt;name&gt;</code></td>
+<td>country or city, as named by DataForSEO. Default: <code>United States</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--lang</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="paidcompetitors">paid:competitors<a class="headerlink" href="#paidcompetitors" title="Permanent link">&para;</a></h3>
+<p>DataForSEO: sites ranking for the same keywords (billed).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>paid:competitors<span class="w"> </span>&lt;domain&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>competitors. Default: <code>20</code>.</td>
+</tr>
+<tr>
+<td><code>--location &lt;name&gt;</code></td>
+<td>country or city, as named by DataForSEO. Default: <code>United States</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--lang</code>, <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="paidbacklinks">paid:backlinks<a class="headerlink" href="#paidbacklinks" title="Permanent link">&para;</a></h3>
+<p>DataForSEO: backlinks of any site, with anchors (billed).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>paid:backlinks<span class="w"> </span>&lt;domain&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>backlinks. Default: <code>100</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h3 id="paidmentions">paid:mentions<a class="headerlink" href="#paidmentions" title="Permanent link">&para;</a></h3>
+<p>DataForSEO: pages mentioning a brand or a topic (billed).</p>
+<div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>paid:mentions<span class="w"> </span>&lt;keyword&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>pages. Default: <code>50</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="#common-options">Common options</a>: <code>--config</code>, <code>--fail-on</code>, <code>--format</code>, <code>--report</code></p>
+<h2 id="common-options">Common options<a class="headerlink" href="#common-options" title="Permanent link">&para;</a></h2>
+<p>Each command lists the ones it accepts.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--timeout &lt;ms&gt;</code></td>
+<td>time allowed for each request. Default: <code>15000</code>.</td>
+</tr>
+<tr>
+<td><code>--user-agent &lt;value&gt;</code></td>
+<td>User-Agent header</td>
+</tr>
+<tr>
+<td><code>--header &lt;name: value&gt;</code></td>
+<td>extra header sent to the audited host only (repeatable)</td>
+</tr>
+<tr>
+<td><code>--auth &lt;user:password&gt;</code></td>
+<td>HTTP basic authentication, never sent in clear unless the URL starts with http://. Also read from <code>SEOBEAR_AUTH</code>.</td>
+</tr>
+<tr>
+<td><code>--insecure</code></td>
+<td>accept invalid certificates (staging only)</td>
+</tr>
+<tr>
+<td><code>--allow-trackers</code></td>
+<td>let Matomo, Google Analytics... record the visit (blocked by default)</td>
+</tr>
+<tr>
+<td><code>--render</code></td>
+<td>run JavaScript in Chromium before reading pages (needs Playwright)</td>
+</tr>
+<tr>
+<td><code>--config &lt;file&gt;</code></td>
+<td>configuration file (default: seobear.config.json)</td>
+</tr>
+<tr>
+<td><code>--fail-on &lt;severity&gt;</code></td>
+<td>lowest severity that makes the command fail. One of <code>error</code>, <code>warning</code>, <code>info</code>, <code>never</code>.</td>
+</tr>
+<tr>
+<td><code>--format &lt;format&gt;</code></td>
+<td>output format. One of <code>console</code>, <code>json</code>, <code>junit</code>, <code>sarif</code>, <code>markdown</code>, <code>html</code>, <code>csv</code>. Default: <code>console</code>.</td>
+</tr>
+<tr>
+<td><code>--report &lt;format=file&gt;</code></td>
+<td>also write a report to a file (repeatable)</td>
+</tr>
+<tr>
+<td><code>--max-pages &lt;n&gt;</code></td>
+<td>pages to crawl (default: 500)</td>
+</tr>
+<tr>
+<td><code>--max-depth &lt;n&gt;</code></td>
+<td>clicks from the start page</td>
+</tr>
+<tr>
+<td><code>--concurrency &lt;n&gt;</code></td>
+<td>parallel requests (default: 5)</td>
+</tr>
+<tr>
+<td><code>--delay &lt;ms&gt;</code></td>
+<td>pause between requests</td>
+</tr>
+<tr>
+<td><code>--include &lt;pattern&gt;</code></td>
+<td>only crawl matching URLs, * is a wildcard (repeatable)</td>
+</tr>
+<tr>
+<td><code>--exclude &lt;pattern&gt;</code></td>
+<td>skip matching URLs (repeatable)</td>
+</tr>
+<tr>
+<td><code>--ignore-robots</code></td>
+<td>crawl URLs blocked by robots.txt (your own site only)</td>
+</tr>
+<tr>
+<td><code>--no-external</code></td>
+<td>do not check external links</td>
+</tr>
+<tr>
+<td><code>--no-resources</code></td>
+<td>do not check images, scripts and stylesheets</td>
+</tr>
+<tr>
+<td><code>--resume &lt;file&gt;</code></td>
+<td>save the crawl in this file as it goes, and continue from it after an interruption</td>
+</tr>
+<tr>
+<td><code>--limit &lt;n&gt;</code></td>
+<td>rows to display. Default: <code>50</code>.</td>
+</tr>
+<tr>
+<td><code>--lang &lt;code&gt;</code></td>
+<td>language. Default: <code>en</code>.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "search.highlight", "search.suggest"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

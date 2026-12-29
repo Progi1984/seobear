@@ -1,0 +1,4 @@
+/* Names of commands and options must not be cut: tables scroll on small screens. */
+.md-typeset table td:first-child code {
+  white-space: nowrap;
+}
