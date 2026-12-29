@@ -9,12 +9,12 @@ import { attr, childrenOf, isElement, parseHtml } from '../page/dom';
 import { parsePage, type Page } from '../page/parse';
 import { isChallenge } from './sourcePages';
 
-export const AI_ACCESS_RULES: RuleMeta[] = [
+export const AI_ACCESS_RULES = [
   { id: 'ai-bot-refused', severity: 'warning', category: 'ai', description: 'The server refuses AI robots that robots.txt allows' },
   { id: 'ai-bot-content', severity: 'warning', category: 'ai', description: 'AI robots should receive the same content as visitors' },
   { id: 'ai-robots-txt', severity: 'warning', category: 'ai', description: 'robots.txt must answer: robots stay away while the server fails' },
   { id: 'ai-bot-js', severity: 'info', category: 'ai', description: 'Most AI robots do not run JavaScript: the HTML should hold the content' },
-];
+] as const satisfies readonly RuleMeta[];
 
 const webkit = (bot: string) => `Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ${bot})`;
 const VISITOR = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';

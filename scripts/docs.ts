@@ -5,6 +5,7 @@ import { buildProgram } from '../src/cli';
 import { DEFAULT_THRESHOLDS } from '../src/core/config';
 import { ADVICE } from '../src/core/advice';
 import { ALL_RULES } from '../src/core/registry';
+import type { NonEmpty } from '../src/utils/group';
 
 /** Writes the reference pages from the code, so that they never get out of date. */
 const FOLDER = join(__dirname, '..', 'docs', 'reference');
@@ -24,7 +25,7 @@ const text = (value: string) => value.replace(/\|/g, '\\|').replace(/</g, '&lt;'
 const code = (value: string) => `\`${value.replace(/\|/g, '\\|')}\``;
 
 function describe(option: Option): string {
-  const parts = [text(option.description)];
+  const parts: NonEmpty<string> = [text(option.description)];
   if (option.argChoices) parts.push(`One of ${option.argChoices.map(code).join(', ')}.`);
   if (option.defaultValue !== undefined && typeof option.defaultValue !== 'boolean') parts.push(`Default: ${code(String(option.defaultValue))}.`);
   if (option.envVar) parts.push(`Also read from ${code(option.envVar)}.`);
@@ -79,7 +80,7 @@ function rulesPage(): string {
   for (const category of [...new Set(ALL_RULES.map((r) => r.category))].sort()) {
     lines.push(`## ${category}`, '', '| Rule | Severity | What it checks | How to fix |', '|---|---|---|---|');
     for (const r of ALL_RULES.filter((x) => x.category === category)) {
-      lines.push(`| ${code(r.id)} | ${r.severity} | ${text(r.description)} | ${text(ADVICE[r.id].action)} |`);
+      lines.push(`| ${code(r.id)} | ${r.severity} | ${text(r.description)} | ${text(ADVICE[r.id]!.action)} |`);
     }
     lines.push('');
   }

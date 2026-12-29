@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    // list[0] on a missing value fails the test, as it should.
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["./**/*.ts"],
+  "exclude": []
+}

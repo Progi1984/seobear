@@ -38,7 +38,7 @@ function changes(report: Report): { title: string; lines: string[] }[] {
 }
 
 /** Groups identical problems so that a template issue is reported once. */
-const group = (findings: Finding[]): Finding[][] => [...groupBy(findings, (f) => `${f.severity} ${f.rule}`).values()];
+const group = (findings: Finding[]) => [...groupBy(findings, (f) => `${f.severity} ${f.rule}`).values()];
 
 const MAX_CELL = 80;
 
@@ -47,9 +47,9 @@ function renderTable({ columns, rows }: Table): string[] {
     const text = safe(String(cell));
     return text.length > MAX_CELL ? `${text.slice(0, MAX_CELL - 1)}…` : text;
   }));
-  const widths = columns.map((c, i) => Math.max(c.length, ...cells.map((row) => row[i].length)));
+  const widths = columns.map((c, i) => Math.max(c.length, ...cells.map((row) => row[i]?.length ?? 0)));
   const numeric = columns.map((_, i) => rows.length > 0 && rows.every((row) => typeof row[i] === 'number'));
-  const line = (row: string[]) => row.map((cell, i) => (numeric[i] ? cell.padStart(widths[i]) : cell.padEnd(widths[i]))).join('  ').trimEnd();
+  const line = (row: string[]) => row.map((cell, i) => (numeric[i] ? cell.padStart(widths[i] ?? 0) : cell.padEnd(widths[i] ?? 0))).join('  ').trimEnd();
   return [paint('bold', line(columns)), ...cells.map(line)];
 }
 
@@ -113,7 +113,8 @@ function renderSarif(report: Report, rules: RuleMeta[]): string {
   const used = rules.filter((rule) => report.findings.some((f) => f.rule === rule.id));
   // Code scanning only accepts relative paths, so pages are located by their path.
   // The main site keeps no host, to compare a preview with production.
-  const main = URL.canParse(report.target.split(', ')[0]) ? bareHost(new URL(report.target.split(', ')[0]).host) : '';
+  const first = report.target.replace(/, .*$/s, '');
+  const main = URL.canParse(first) ? bareHost(new URL(first).host) : '';
   const path = (url: string) => {
     // Drafts are files of the repository.
     if (report.command === 'content' && !/^https?:/.test(url)) {
@@ -239,7 +240,7 @@ function renderHtml(report: Report, rules: RuleMeta[]): string {
   if (report.sections) {
     const [first, ...others] = report.sections.map((s, i) => ({ title: s.title, id: `part-${i + 1}`, html: htmlSection(s, `part-${i + 1}`) }));
     const problems = { title: 'Problems found', id: 'problems', html: `<section id="problems"><h2>Problems found</h2>${findings || '<p>No problem found.</p>'}</section>` };
-    const parts = [first, problems, ...others];
+    const parts = [...(first ? [first] : []), problems, ...others];
     body = `<nav><ul>${parts.map((p) => `<li><a href="#${p.id}">${xml(p.title)}</a></li>`).join('')}</ul></nav>\n${parts.map((p) => p.html).join('\n')}`;
   }
   return `<!doctype html>

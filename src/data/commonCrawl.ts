@@ -123,7 +123,7 @@ export async function resolveNames(blocks: AsyncIterable<Buffer>, ids: number[])
     while (names.length < ids.length) {
       const position = block.indexOf(`\n${ids[names.length]}\t`, offset);
       if (position === -1) break;
-      names.push(reverseDomain(lineAt(block, position).split('\t')[1]));
+      names.push(reverseDomain(lineAt(block, position).split('\t')[1] ?? ''));
       offset = position + 1;
     }
     if (names.length === ids.length) break;
@@ -178,7 +178,9 @@ export class WebGraph {
       const { data } = await new ApiClient().call<{ id: string }[]>({
         service: 'Common Crawl', url: 'https://index.commoncrawl.org/graphinfo.json',
       });
-      this.release = data[0].id;
+      const latest = data?.[0]?.id;
+      if (!latest) throw new Error('Common Crawl: no release found in the answer');
+      this.release = latest;
     }
     return this.release;
   }
@@ -276,12 +278,12 @@ export class WebGraph {
       const { lines, missing } = await this.lookUp('vertices', wanted);
       const results = new Map<string, Referrers | Missing>(missing.map((m) => [m.domain, m]));
       if (!lines.size) return results;
-      const sources = await findSources(this.open('edges'), [...lines.values()].map(([id]) => id));
+      const sources = await findSources(this.open('edges'), [...lines.values()].map(([id = '']) => id));
       const ids = [...new Set([...sources.values()].flat())].sort((a, b) => a - b);
       const names = await resolveNames(this.open('vertices'), ids);
-      const nameOf = new Map(ids.map((id, i) => [id, names[i]]));
+      const nameOf = new Map(ids.map((id, i) => [id, names[i] ?? '']));
       const top = await this.topRanks(new Set(names));
-      for (const [domain, [id]] of lines) {
+      for (const [domain, [id = '']] of lines) {
         const referrers = (sources.get(id) ?? [])
           .map((source) => nameOf.get(source) ?? '')
           .map((name): Referrer => ({ domain: name, ...(top.has(name) ? { rank: top.get(name) } : {}) }))
@@ -302,7 +304,7 @@ export class WebGraph {
         if (!line || line.startsWith('#')) continue;
         lines++;
         const fields = line.split('\t');
-        const domain = reverseDomain(fields[4]);
+        const domain = reverseDomain(fields[4] ?? '');
         if (domains.has(domain)) found.set(domain, Number(fields[0]));
       }
       if (lines >= TOP_DOMAINS || found.size === domains.size) break;

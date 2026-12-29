@@ -4,11 +4,11 @@ import type { Finding, Report, RuleMeta } from '../core/types';
 import { parseTarget, UsageError } from '../utils/target';
 import { ApiClient, forEachTolerant, requireEnv, type ApiOptions } from './request';
 
-export const AI_RULES: RuleMeta[] = [
+export const AI_RULES = [
   { id: 'ai-competitors-only', severity: 'warning', category: 'ai', description: 'An AI assistant recommends competitors without the brand' },
   { id: 'ai-not-mentioned', severity: 'info', category: 'ai', description: 'An AI assistant does not mention the brand' },
   { id: 'ai-not-cited', severity: 'info', category: 'ai', description: 'An AI assistant mentions the brand without citing its site' },
-];
+] as const satisfies readonly RuleMeta[];
 
 export interface AiAnswer {
   text: string;
@@ -109,11 +109,12 @@ export function createAssistant(spec: string, options: ApiOptions = {}): { name:
   const separator = spec.indexOf(':');
   const provider = spec.slice(0, separator);
   const model = spec.slice(separator + 1);
-  if (separator < 1 || !model || !Object.hasOwn(PROVIDERS, provider)) {
+  const create = Object.hasOwn(PROVIDERS, provider) ? PROVIDERS[provider] : undefined;
+  if (separator < 1 || !model || !create) {
     throw new UsageError(`Invalid assistant "${spec}": expected openai:<model>, anthropic:<model> or perplexity:<effort>`);
   }
   // No retry: each question is billed.
-  return { name: spec, ask: PROVIDERS[provider](model, new ApiClient({ timeoutMs: 300_000, retries: 0, ...options })) };
+  return { name: spec, ask: create(model, new ApiClient({ timeoutMs: 300_000, retries: 0, ...options })) };
 }
 
 /** Typographic variants of the same name: apostrophes, hyphens, spaces, separate accents. */

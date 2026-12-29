@@ -58,7 +58,7 @@ const IMPERSONAL = new RegExp(`^(${[
 /** A measure, an amount or a number above ten: neither "HTML5", nor "2026", nor "step 2", nor "1.4.2". */
 const NUMBER = /(?<![\p{L}\p{N}.,_-])([€$£]\s?)?(\d{1,3}(?:[\s\u00a0\u202f.,]\d{3})+|\d+)([.,]\d+)?(?![.,]?\d)(\s?(?:%|€|\$|£|ms|s|min|h|km|kg|cm|mm|m|g|mo|go|ko|mb|gb|kb|x|k)(?![\p{L}\p{N}]))?(?![\p{L}\p{N}])/giu;
 function hasFigure(text: string): boolean {
-  return [...text.matchAll(NUMBER)].some(([, currency, whole, decimals, unit]) => {
+  return [...text.matchAll(NUMBER)].some(([, currency, whole = '', decimals, unit]) => {
     const value = Number(whole.replace(/\D/g, ''));
     const isYear = whole.length === 4 && value >= 1900 && value < 2100;
     return Boolean(currency || decimals || unit) || (value >= 10 && !isYear);
@@ -73,7 +73,8 @@ const isKnownLanguage = (page: Page) => !page.lang || /^(en|fr)([-_]|$)/i.test(p
 
 export function readContent(page: Page): Content {
   let hasTitle = false;
-  const sections: Section[] = [{ heading: '', blocks: [], words: 0, proseWords: 0 }];
+  const intro: Section = { heading: '', blocks: [], words: 0, proseWords: 0 };
+  const sections = [intro];
   for (const block of page.blocks) {
     if (block.type === 'heading') {
       // The first h1 names the page: what follows is still its introduction.
@@ -88,7 +89,7 @@ export function readContent(page: Page): Content {
     if (block.type === 'paragraph') section.proseWords += words;
   }
   return {
-    sections: sections.slice(1), intro: sections[0],
+    sections: sections.slice(1), intro,
     blocks: sections.flatMap((s) => s.blocks), words: sections.reduce((sum, s) => sum + s.words, 0),
   };
 }

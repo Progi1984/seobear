@@ -8,10 +8,10 @@ import type { Finding, Report, RuleMeta } from '../core/types';
 import { normalizeKeyword, uniqueKeywords } from '../utils/keywords';
 import { parseTarget, UsageError } from '../utils/target';
 
-export const RANK_RULES: RuleMeta[] = [
+export const RANK_RULES = [
   { id: 'rank-lost', severity: 'error', category: 'ranking', description: 'The site must not disappear from the results of a tracked keyword' },
   { id: 'rank-drop', severity: 'warning', category: 'ranking', description: 'Tracked keywords should keep their position' },
-];
+] as const satisfies readonly RuleMeta[];
 
 export interface Position {
   position: number | null;
@@ -31,7 +31,7 @@ export const searchConsoleRanks = (gsc: SearchConsole, site: string): RankSource
   const wanted = new Set(keywords);
   const rows = await gsc.query(siteProperty(site), periods(7).current, ['query', 'page']);
   const found = new Map<string, Position & { impressions: number }>();
-  for (const { keys: [text, url], position, impressions } of rows) {
+  for (const { keys: [text = '', url = null], position, impressions } of rows) {
     const query = normalizeKeyword(text);
     if (!wanted.has(query) || (found.get(query)?.impressions ?? 0) >= impressions) continue;
     found.set(query, { position: Math.round(position * 10) / 10, url, impressions });
@@ -79,7 +79,7 @@ function readHistory(file: string, series: string): Map<string, HistoryLine[]> {
     if (!text.trim()) continue;
     let line: unknown;
     try {
-      line = JSON.parse(text) as HistoryLine;
+      line = JSON.parse(text);
     } catch {
       throw new UsageError(`${file}: line ${i + 1} is not valid JSON`);
     }

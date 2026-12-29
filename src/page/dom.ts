@@ -29,7 +29,7 @@ const ROLES: Record<string, string> = {
 };
 export const isSkipped = (el: Element, skip: ReadonlySet<string>) => {
   const role = attr(el, 'role')?.trim().toLowerCase() ?? '';
-  return skip.has(el.tagName) || (Object.hasOwn(ROLES, role) && skip.has(ROLES[role]));
+  return skip.has(el.tagName) || (Object.hasOwn(ROLES, role) && skip.has(ROLES[role]!));
 };
 
 /** HTML elements below a node, in document order. SVG, MathML and `skip` tags are left out. */
@@ -41,7 +41,7 @@ export function descendants(root: Node, skip?: ReadonlySet<string>): Element[] {
     if (skip && isElement(node) && isSkipped(node, skip)) continue;
     if (isElement(node) && (node.namespaceURI as string) === HTML_NAMESPACE) found.push(node);
     const children = childrenOf(node);
-    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!);
   }
   return found;
 }
@@ -74,7 +74,7 @@ export function textOf(root: Node, { raw = false, skip, breaks = false }: TextOp
       const separator = INLINE.has(node.tagName) ? '' : breaks ? ' | ' : ' ';
       parts.push(separator);
       stack.push(separator);
-      for (let i = node.childNodes.length - 1; i >= 0; i--) stack.push(node.childNodes[i]);
+      for (let i = node.childNodes.length - 1; i >= 0; i--) stack.push(node.childNodes[i]!);
     }
   }
   return parts.join('');
@@ -90,7 +90,7 @@ export function iconLabel(root: Node): string | undefined {
       if (label.trim()) return label;
     }
     const children = childrenOf(node);
-    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!);
   }
   return undefined;
 }

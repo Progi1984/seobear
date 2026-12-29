@@ -28,7 +28,8 @@ export async function authority(graph: WebGraph, inputs: string[], config: Confi
 }
 
 export async function referringDomains(graph: WebGraph, input: string, options: { limit: number; compare?: string[] }, config: Config): Promise<Report> {
-  const [domain, ...others] = [...new Set([input, ...(options.compare ?? [])].map(registeredDomain))];
+  const domain = registeredDomain(input);
+  const others = [...new Set((options.compare ?? []).map(registeredDomain))].filter((other) => other !== domain);
   const results = await graph.referrers([domain, ...others]);
   const failures: string[] = [];
   const competitors = others.flatMap((other): Referrers[] => {

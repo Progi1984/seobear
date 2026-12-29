@@ -10,7 +10,7 @@
     "start": "ts-node index.ts",
     "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "lint": "eslint . --max-warnings 0",
     "docs": "ts-node scripts/docs.ts",
     "test": "playwright test",

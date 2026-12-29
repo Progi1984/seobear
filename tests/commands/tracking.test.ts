@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { aiVisibility, createAssistant, mentions } from '../../src/api/aiVisibility';
@@ -95,4 +95,12 @@ test('AI visibility reads each provider and compares with competitors', async ()
   expect(report.findings.map((f) => [f.rule, f.url])).toEqual([['ai-competitors-only', 'anthropic:m: best?'], ['ai-not-cited', 'perplexity:low: best?']]);
   expect(() => createAssistant('constructor:x')).toThrow('Invalid assistant');
   expect(() => createAssistant('openai')).toThrow('Invalid assistant');
+});
+
+test('a damaged rank history is explained', async () => {
+  const history = join(mkdtempSync(join(tmpdir(), 'seobear-')), 'ranks.jsonl');
+  for (const line of ['null', '[]', '{"series":"s"}', '{"series":"s","keyword":"k","position":"3","url":null}']) {
+    writeFileSync(history, `${line}\n`);
+    await expect(trackRanks(async () => ({ found: new Map() }), ['k'], { site: 'a.com', series: 's', history, drop: 3 }, config)).rejects.toThrow('line 1 is not a position');
+  }
 });

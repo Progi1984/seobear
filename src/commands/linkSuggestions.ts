@@ -58,7 +58,7 @@ function subjects(page: Page, home: ReadonlySet<string>): Set<string> {
     for (let size = 2; size <= 3; size++) {
       for (let i = 0; i + size <= keys.length; i++) {
         const phrase = keys.slice(i, i + size);
-        if (STOP_KEYS.has(phrase[0]) || STOP_KEYS.has(phrase[size - 1]) || isDate(phrase)) continue;
+        if (STOP_KEYS.has(phrase[0]!) || STOP_KEYS.has(phrase[size - 1]!) || isDate(phrase)) continue;
         // "better results" is a detail of "Shopify SEO: get better results".
         const important = meaning(phrase);
         if (references.some((r) => important.length > r.length / 2 && important.every((key) => r.includes(key)))) found.add(phrase.join(' '));
@@ -132,7 +132,7 @@ export function suggestLinks(site: Site, perPage: number): Suggestion[] {
           const score = ((ranks.get(source.url) ?? 0) * size * (all.has(target.url) ? 0.3 : 1)) / (1 + count);
           const key = `${source.url} ${target.url}`;
           if (score <= (best.get(key)?.score ?? -1)) continue;
-          const anchor = sentence.slice(words[i].start, words[i + size - 1].end);
+          const anchor = sentence.slice(words[i]!.start, words[i + size - 1]!.end);
           best.set(key, { source: source.url, target: target.url, anchor, inlinks: count, score });
         }
       }

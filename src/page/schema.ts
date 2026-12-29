@@ -43,7 +43,7 @@ const SUBTYPES: Record<string, string> = Object.fromEntries(Object.entries({
     MovieRentalStore MusicStore OfficeEquipmentStore OutletStore PawnShop PetStore ShoeStore SportingGoodsStore TireShop ToyStore WholesaleStore
     TelevisionStation TouristInformationCenter TravelAgency VeterinaryCare`,
 }).flatMap(([parent, names]) => names.split(/\s+/).map((name) => [name, parent])));
-export const generalType = (type: string) => (Object.hasOwn(SUBTYPES, type) ? SUBTYPES[type] : type);
+export const generalType = (type: string) => (Object.hasOwn(SUBTYPES, type) ? SUBTYPES[type]! : type);
 
 /** What an item without type stands for. */
 const TYPE_OF_KEY: Record<string, string> = { offers: 'Offer', aggregateRating: 'AggregateRating', review: 'Review', reviews: 'Review', reviewRating: 'Rating' };
@@ -84,7 +84,7 @@ export function allItems(items: Item[]): Found[] {
     if (Array.isArray(value)) value.forEach((v, i) => visit(v, value.length > 1 ? `${path}[${i}]` : path, key, parents, depth + 1));
     else if (isItem(value) && !isReference(value)) {
       const declared = typesOf(value);
-      const types = declared.length || !Object.hasOwn(TYPE_OF_KEY, key) ? declared : [value.lowPrice === undefined ? TYPE_OF_KEY[key] : 'AggregateOffer'];
+      const types = declared.length || !Object.hasOwn(TYPE_OF_KEY, key) ? declared : [value.lowPrice === undefined ? TYPE_OF_KEY[key]! : 'AggregateOffer'];
       const here = path || (types[0] ?? '');
       if (types.length) found.push({ item: value, path: here, types, key, parents });
       for (const [name, child] of Object.entries(value)) {
@@ -102,7 +102,7 @@ function requiredBy(type: string, { key, parents }: Found): (string | string[])[
   // The price of a service or the questions of a FAQ have no rich result.
   if (general === 'Offer' && !(key === 'offers' && ['Product', 'SoftwareApplication'].includes(generalType(parents.at(-1) ?? '')))) return [];
   if (['Question', 'Answer'].includes(general) && !parents.includes('QAPage')) return [];
-  return Object.hasOwn(REQUIRED, general) ? REQUIRED[general] : [];
+  return Object.hasOwn(REQUIRED, general) ? REQUIRED[general]! : [];
 }
 
 /** Each step of a breadcrumb has a name and, except the last one, an address. */
@@ -134,7 +134,7 @@ export function missingProperties(items: Item[]): string[] {
 export function isDate(value: string): boolean {
   if (!ISO_DATE.test(value) || Number.isNaN(Date.parse(value.replace(' ', 'T')))) return false;
   // JavaScript reads February 31 as March 3.
-  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  const [year = 0, month = 1, day] = value.slice(0, 10).split('-').map(Number);
   return day === undefined || day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 const isNumber = (value: string) => /^-?\d+(\.\d+)?$/.test(value);
@@ -174,7 +174,7 @@ const isArticleType = (type: string) => ARTICLE_TYPES.test(type);
 /** Home page of the site or of one of its languages. */
 export const isHome = ({ url, lang }: Page): boolean => {
   const { pathname } = new URL(url);
-  const code = /^\/([a-z]{2})(-[a-z]{2,4})?\/?$/i.exec(pathname)?.[1].toLowerCase();
+  const code = /^\/([a-z]{2})(-[a-z]{2,4})?\/?$/i.exec(pathname)?.[1]?.toLowerCase();
   return pathname === '/' || (code !== undefined && (!lang || lang.toLowerCase().split(/[-_]/)[0] === code));
 };
 

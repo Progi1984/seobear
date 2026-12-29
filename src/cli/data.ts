@@ -86,7 +86,8 @@ export function registerDataCommands(program: Command): void {
       const { onProgress, clear } = crawlProgress();
       const maxPages = o.maxPages ?? config.crawl.maxPages ?? 100;
       const options = { ...crawlOptions(o, config), maxPages, checkExternal: false, checkResources: false };
-      const [start, ...rivals] = [url, ...competitors].map((input) => parseTarget(input));
+      const start = parseTarget(url);
+      const rivals = competitors.map((input) => parseTarget(input));
       const read = async (start: URL, own: boolean, store: PageStore | undefined) => {
         // Credentials, URL patterns and robots.txt exceptions are for your own site only.
         const network = own ? o : { ...o, header: undefined, auth: undefined };

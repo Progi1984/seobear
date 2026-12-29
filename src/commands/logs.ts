@@ -9,11 +9,11 @@ import type { Finding, Report, RuleMeta } from '../core/types';
 import { forEachLimit } from '../crawl/pool';
 import { UsageError } from '../utils/target';
 
-export const LOG_RULES: RuleMeta[] = [
+export const LOG_RULES = [
   { id: 'log-bot-errors', severity: 'warning', category: 'logs', description: 'Search and AI robots should not hit errors' },
   { id: 'log-not-crawled', severity: 'info', category: 'logs', description: 'Pages of the site that Googlebot did not visit' },
   { id: 'log-fake-bot', severity: 'info', category: 'logs', description: 'Visitors pretending to be a search engine' },
-];
+] as const satisfies readonly RuleMeta[];
 
 const BOTS: { name: string; type: 'search' | 'ai' | 'seo'; pattern: RegExp; hosts?: RegExp }[] = [
   { name: 'Googlebot', type: 'search', pattern: /Googlebot/i, hosts: /\.(googlebot|google)\.com$/ },
@@ -45,8 +45,9 @@ export interface LogEntry {
 const COMBINED = /^(?:\S+ )??(\S+) \S+ \S+ \[[^\]]+\] "(?:[A-Z]+) (\S+)[^"]*" (\d{3}) \S+ "(?:[^"\\]|\\.)*" "((?:[^"\\]|\\.)*)"/;
 
 export function parseLogLine(line: string): LogEntry | undefined {
-  const match = COMBINED.exec(line);
-  return match ? { ip: match[1], path: match[2], status: Number(match[3]), userAgent: match[4] } : undefined;
+  const [, ip, path, status, userAgent] = COMBINED.exec(line) ?? [];
+  // The user agent may be empty, the others may not.
+  return ip && path && userAgent !== undefined ? { ip, path, status: Number(status), userAgent } : undefined;
 }
 
 /** The same IPv6 address can be written in several ways. */

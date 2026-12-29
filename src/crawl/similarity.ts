@@ -51,7 +51,7 @@ function countCommon(a: Uint32Array, b: Uint32Array): number {
       common++;
       i++;
       j++;
-    } else if (a[i] < b[j]) i++;
+    } else if (a[i]! < b[j]!) i++;
     else j++;
   }
   return common;
@@ -74,8 +74,8 @@ function documentOf(page: Page): Document | undefined {
   const signature = new Uint32Array(HASHES).fill(0xffffffff);
   for (const value of runs(words, 2)) {
     for (let i = 0; i < HASHES; i++) {
-      const h = mix(value, SEEDS[i]);
-      if (h < signature[i]) signature[i] = h;
+      const h = mix(value, SEEDS[i]!);
+      if (h < signature[i]!) signature[i] = h;
     }
   }
   return { page, words: Uint32Array.from(words, hash).sort(), phrases: runs(words, 4), signature };

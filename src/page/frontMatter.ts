@@ -7,7 +7,7 @@ function quoted(value: string): string | undefined {
     const end = value.indexOf(long, 3);
     return end < 0 ? undefined : value.slice(3, end).trim();
   }
-  if (value.startsWith("'")) return /^'((?:[^']|'')*)'/.exec(value)?.[1].replace(/''/g, "'");
+  if (value.startsWith("'")) return /^'((?:[^']|'')*)'/.exec(value)?.[1]?.replace(/''/g, "'");
   const text = /^"(?:[^"\\]|\\.)*"/.exec(value)?.[0];
   if (!text) return undefined;
   try {
@@ -35,26 +35,28 @@ function firstItem(value: string): string | undefined {
 export function frontMatter(source: string): { fields: Record<string, string>; body: string } {
   const text = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const all = text.split('\n');
-  const isToml = /^\+\+\+[ \t]*$/.test(all[0]);
-  if (!isToml && !/^---[ \t]*$/.test(all[0])) return { fields: {}, body: text };
+  const [opening = ''] = all;
+  const isToml = /^\+\+\+[ \t]*$/.test(opening);
+  if (!isToml && !/^---[ \t]*$/.test(opening)) return { fields: {}, body: text };
   const end = all.findIndex((line, i) => i > 0 && (isToml ? /^\+\+\+[ \t]*$/ : /^(---|\.\.\.)[ \t]*$/).test(line));
   if (end < 0) return { fields: {}, body: text };
 
   const lines = all.slice(1, end);
   const fields = new Map<string, string>();
   for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
     // What follows the name of a table belongs to it.
-    if (isToml && /^\s*\[/.test(lines[i])) break;
-    const field = (isToml ? /^\s*([\w-]+)\s*=(.*)$/ : /^([\w-]+)[ \t]*:(?=\s|$)(.*)$/).exec(lines[i]);
+    if (isToml && /^\s*\[/.test(line)) break;
+    const field = (isToml ? /^\s*([\w-]+)\s*=(.*)$/ : /^([\w-]+)[ \t]*:(?=\s|$)(.*)$/).exec(line);
     if (!field) continue;
-    const name = field[1].toLowerCase();
-    const value = field[2].trim();
+    const name = field[1]!.toLowerCase();
+    const value = field[2]!.trim();
     const more: string[] = [];
     const closing = /^("""|''')/.exec(value)?.[1] ?? (value.startsWith('[') ? ']' : undefined);
     if (!isToml) {
-      while (i + 1 < lines.length && /^\s|^$/.test(lines[i + 1])) more.push(lines[++i].trim());
+      while (i + 1 < lines.length && /^\s|^$/.test(lines[i + 1]!)) more.push(lines[++i]!.trim());
     } else if (closing && !value.includes(closing, 1)) {
-      while (i + 1 < lines.length && !more.at(-1)?.includes(closing)) more.push(lines[++i].trim());
+      while (i + 1 < lines.length && !more.at(-1)?.includes(closing)) more.push(lines[++i]!.trim());
     }
     const whole = [value, ...more].filter(Boolean).join(' ');
 

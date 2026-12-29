@@ -5,16 +5,17 @@ import type { Config } from '../core/config';
 import { createReport, toFindings } from '../core/report';
 import type { Finding, Report, RuleMeta } from '../core/types';
 import { siteDomain } from '../utils/domain';
+import { isNonEmpty, type NonEmpty } from '../utils/group';
 import { UsageError } from '../utils/target';
 import { findPlaywright } from './playwright';
 
-export const LIGHTHOUSE_RULES: RuleMeta[] = [
+export const LIGHTHOUSE_RULES = [
   { id: 'lighthouse-score', severity: 'error', category: 'performance', description: 'Lighthouse scores must reach the minimum requested' },
   { id: 'lighthouse-vitals', severity: 'warning', category: 'performance', description: 'Lab metrics should be in the "good" range' },
   { id: 'lighthouse-redirect', severity: 'warning', category: 'performance', description: 'Lighthouse must measure the page requested, not another one' },
   { id: 'lighthouse-js-budget', severity: 'error', category: 'performance', description: 'JavaScript must stay within the budget requested' },
   { id: 'lighthouse-audit', severity: 'info', category: 'performance', description: 'Improvements suggested by Lighthouse' },
-];
+] as const satisfies readonly RuleMeta[];
 
 const CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -48,7 +49,7 @@ export interface LighthouseOptions {
 }
 
 /** Program and first arguments. On Windows, commands only run through a shell, which would interpret the "&" of URLs. */
-function findLighthouse(): string[] {
+function findLighthouse(): NonEmpty<string> {
   const script = join('node_modules', 'lighthouse', 'cli', 'index.js');
   const parents: string[] = [];
   for (let dir = process.cwd(); ; dir = dirname(dir)) {
@@ -56,12 +57,12 @@ function findLighthouse(): string[] {
     if (dir === dirname(dir)) break;
   }
   const folders = (process.env.PATH ?? '').split(delimiter).filter(Boolean);
-  const candidates = [
-    ...parents.flatMap((dir) => [[process.execPath, join(dir, script)], [join(dir, 'node_modules', '.bin', 'lighthouse')]]),
+  const candidates: NonEmpty<string>[] = [
+    ...parents.flatMap((dir): NonEmpty<string>[] => [[process.execPath, join(dir, script)], [join(dir, 'node_modules', '.bin', 'lighthouse')]]),
     // On Windows, global packages are next to their commands.
-    ...folders.flatMap((dir) => [[process.execPath, join(dir, script)], [join(dir, 'lighthouse')]]),
+    ...folders.flatMap((dir): NonEmpty<string>[] => [[process.execPath, join(dir, script)], [join(dir, 'lighthouse')]]),
   ].filter((command) => command.length > 1 || process.platform !== 'win32');
-  const found = candidates.find((command) => existsSync(command[command.length - 1]));
+  const found = candidates.find((command) => existsSync(command.at(-1) ?? ''));
   if (!found) throw new UsageError('Lighthouse is not installed: npm install lighthouse');
   return found;
 }
@@ -77,7 +78,7 @@ async function chromePath(): Promise<string | undefined> {
 }
 
 async function runOnce(
-  [program, ...first]: string[], url: string, { desktop, timeoutMs, blocked }: LighthouseOptions, chrome?: string,
+  [program, ...first]: NonEmpty<string>, url: string, { desktop, timeoutMs, blocked }: LighthouseOptions, chrome?: string,
 ): Promise<LighthouseResult> {
   const args = [
     ...first, url, '--output=json', '--output-path=stdout', '--quiet', `--only-categories=${CATEGORIES.join(',')}`,
@@ -132,10 +133,10 @@ function score(result: LighthouseResult, category: Category): number | null {
 }
 
 /** Lab results vary: keep the run with the median performance score. */
-export function medianRun(runs: LighthouseResult[]): LighthouseResult {
+export function medianRun(runs: NonEmpty<LighthouseResult>): LighthouseResult {
   const scored = runs.filter((run) => score(run, 'performance') !== null);
-  const usable = scored.length ? scored : runs;
-  return [...usable].sort((a, b) => (score(a, 'performance') ?? 0) - (score(b, 'performance') ?? 0))[Math.floor((usable.length - 1) / 2)];
+  const usable = isNonEmpty(scored) ? scored : runs;
+  return [...usable].sort((a, b) => (score(a, 'performance') ?? 0) - (score(b, 'performance') ?? 0))[Math.floor((usable.length - 1) / 2)] ?? usable[0];
 }
 
 export interface Script {
@@ -196,7 +197,7 @@ export async function lighthouse(urls: URL[], options: LighthouseOptions, config
         if (!runs.length) break;
       }
     }
-    if (!runs.length) {
+    if (!isNonEmpty(runs)) {
       failures.push(problem);
       continue;
     }

@@ -87,7 +87,7 @@ class RobotsReader extends Decorator {
     super(handler);
   }
 
-  onResponseStart(...args: ResponseStart) {
+  override onResponseStart(...args: ResponseStart) {
     this.robots.push(...[args[2]['x-robots-tag'] ?? []].flat());
     super.onResponseStart(...args);
   }

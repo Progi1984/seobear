@@ -154,6 +154,7 @@ export class PageStore {
       } catch {
         return refuse('is not a crawl in progress');
       }
+      if (typeof line !== 'object' || line === null) return refuse('is damaged');
       if (start === 0) {
         if (line.type !== 'crawl') return refuse('is not a crawl in progress');
         if (line.version !== VERSION) return refuse(`comes from seobear ${line.version}`);

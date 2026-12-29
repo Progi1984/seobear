@@ -56,9 +56,10 @@ function trafficOf(crawl: Report, traffic: Row[]): { rows: Map<string, Row>; hos
   const pages = pageRows(crawl);
   const own = hostOf(pages[0]?.url ?? crawl.target);
   const hosts = new Map<string, number>();
-  for (const { keys, impressions } of traffic) hosts.set(hostOf(keys[0]), (hosts.get(hostOf(keys[0])) ?? 0) + impressions);
+  const hostIn = ({ keys: [page = ''] }: Row) => hostOf(page);
+  for (const row of traffic) hosts.set(hostIn(row), (hosts.get(hostIn(row)) ?? 0) + row.impressions);
   const host = hosts.has(own) ? own : ([...hosts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? own);
-  const found = byPage(traffic.filter((r) => hostOf(r.keys[0]) === host));
+  const found = byPage(traffic.filter((r) => hostIn(r) === host));
   const rows = new Map([...found].map(([key, row]) => [own + key.slice(host.length), row]));
   return { rows: pages.some((p) => rows.has(pageKey(p.url))) ? rows : new Map<string, Row>(), host };
 }
@@ -117,7 +118,7 @@ export function buildPlan({ crawl, traffic, vitals = [] }: PlanInput): Action[] 
       action, rule, effort, severity: 'opportunity', gain,
       // Doubling the clicks of the site weighs as much as an error on all of it.
       score: (WEIGHT.error * Math.min(100, (gain / clicks) * 100)) / effort,
-      pages: best.map((g) => g.row.keys[0]),
+      pages: best.flatMap((g) => g.row.keys[0] ?? []),
       impressions: best.reduce((sum, g) => sum + g.row.impressions, 0),
     });
   };
@@ -152,7 +153,7 @@ export function planReport(input: PlanInput, limit: number, config: Config): Rep
     // One for each action, so that --fail-on and the formats of CI tools work.
     findings: actions.flatMap((a): Finding[] => a.severity === 'opportunity' ? [] : [{
       rule: a.rule, severity: a.severity, category: ALL_RULES.find((r) => r.id === a.rule)?.category ?? 'plan',
-      url: a.pages[0], message: a.action, ...(a.pages.length > 1 ? { details: a.pages } : {}),
+      url: a.pages[0] ?? crawl.target, message: a.action, ...(a.pages.length > 1 ? { details: a.pages } : {}),
     }]),
     failures: [...(crawl.failures ?? []), ...(input.failures ?? [])],
     stats: {
@@ -165,7 +166,7 @@ export function planReport(input: PlanInput, limit: number, config: Config): Rep
     table: {
       columns: ['priority', 'action', 'effort', 'pages', 'impressions', 'possible clicks', 'start with'],
       rows: actions.slice(0, limit).map((a) => [
-        a.score, a.action, EFFORT[a.effort], a.pages.length, a.impressions, a.gain ? `+${a.gain}` : '', a.pages[0],
+        a.score, a.action, EFFORT[a.effort] ?? '-', a.pages.length, a.impressions, a.gain ? `+${a.gain}` : '', a.pages[0] ?? '-',
       ]),
     },
     data: { actions },

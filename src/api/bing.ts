@@ -4,9 +4,9 @@ import type { Finding, Report, RuleMeta } from '../core/types';
 import { parseTarget } from '../utils/target';
 import { ApiClient, forEachTolerant, requireEnv, type ApiOptions } from './request';
 
-export const BING_RULES: RuleMeta[] = [
+export const BING_RULES = [
   { id: 'bing-crawl-issue', severity: 'error', category: 'search', description: 'Bing must be able to crawl the pages of the site' },
-];
+] as const satisfies readonly RuleMeta[];
 
 /** Bit field documented as UrlWithCrawlIssues.CrawlIssues. */
 const REDIRECTS = 1 | 2;
