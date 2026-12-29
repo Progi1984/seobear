@@ -7,3 +7,4 @@ test-results/
 # Built documentation
 docs/reference/
 public/
+__pycache__/

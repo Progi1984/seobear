@@ -1,3 +1,5 @@
+<img src="docs/assets/logo.svg" alt="" width="120">
+
 # seobear
 
 SEO audit CLI for the terminal and CI. Most checks need no account.

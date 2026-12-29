@@ -3,6 +3,8 @@ title: SEO audit for the terminal and CI
 description: SEO audit command line tool for the terminal and CI. Most checks need no account.
 ---
 
+![seobear logo: a bear winking with a command prompt](assets/logo.svg){ width="140" }
+
 # seobear
 
 seobear audits the SEO of a site from the terminal or a CI, without any account for most checks.
