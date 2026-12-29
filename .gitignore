@@ -3,3 +3,7 @@
 dist/
 node_modules/
 test-results/
+
+# Built documentation
+docs/reference/
+public/

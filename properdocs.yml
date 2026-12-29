@@ -1,0 +1,75 @@
+site_name: seobear
+site_url: https://progi1984.github.io/seobear/
+site_description: SEO audit CLI for the terminal and CI
+repo_url: https://github.com/Progi1984/seobear
+repo_name: Progi1984/seobear
+edit_uri: edit/main/docs/
+
+## Theme
+theme:
+  name: material
+  custom_dir: overrides
+  # System fonts: no request to Google
+  font: false
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: brown
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: brown
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+  features:
+    - content.code.copy
+    - search.highlight
+    - search.suggest
+
+## Plugins
+plugins:
+  - search
+
+## Config
+extra:
+  generator: false
+extra_css:
+  - assets/extra.css
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - toc:
+      permalink: true
+use_directory_urls: false
+validation:
+  links:
+    anchors: warn
+
+## Navigation
+# Not a page
+exclude_docs: |
+  requirements.txt
+
+nav:
+  - Introduction: "index.md"
+  - Install: "install.md"
+  - Guide:
+    - Audit a site: "guide/audit.md"
+    - Report and action plan: "guide/report.md"
+    - JavaScript and Lighthouse: "guide/browser.md"
+    - Search engines: "guide/search-engines.md"
+    - Backlinks and keywords: "guide/open-data.md"
+    - Rank tracking: "guide/rank.md"
+    - AI assistants: "guide/ai.md"
+    - Paid data: "guide/paid.md"
+    - Clean statistics: "guide/statistics.md"
+  - Use in a CI: "ci.md"
+  - Configuration: "configuration.md"
+  - Compared with Ahrefs: "ahrefs.md"
+  - Reference:
+    - Commands: "reference/commands.md"
+    - Rules: "reference/rules.md"

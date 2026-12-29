@@ -11,6 +11,7 @@
     "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
+    "docs": "ts-node scripts/docs.ts",
     "test": "playwright test",
     "prepack": "npm run build",
     "doctor:https": "ts-node index.ts doctor:https",

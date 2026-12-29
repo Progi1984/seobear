@@ -1,0 +1,2 @@
+properdocs>=1.6.7,<2
+mkdocs-material>=9.7,<10
