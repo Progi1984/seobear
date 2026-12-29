@@ -20,6 +20,9 @@ const AI_CRAWLERS = [
 /** Fewer pages may really have been changed on the same day. */
 const MIN_DATED = 20;
 
+/** Lighter images have little to gain. */
+const MIN_IMAGE_KB = 100;
+
 const isLive = (page: Page) => page.isHtml && page.status >= 200 && page.status < 300;
 const htmlPages = (site: Site) => [...site.pages.values()].filter(isLive);
 const isCanonical = (page: Page) => !page.canonical || page.canonical === page.url;
@@ -307,6 +310,30 @@ export const SITE_RULES: SiteRule[] = [
         page.images.flatMap(({ src }) => {
           const bytes = site.resources.get(src)?.bytes ?? 0;
           return bytes > t.maxImageKb * 1024 ? [`${Math.round(bytes / 1024)} KB ${src}`] : [];
+        })),
+  },
+  {
+    id: 'image-format', severity: 'info', category: 'images',
+    description: `JPEG, PNG and GIF images above ${MIN_IMAGE_KB} KB are lighter in WebP or AVIF`,
+    check: (site, t) =>
+      perPage(htmlPages(site), 'image(s) in an old format', (page) =>
+        page.images.flatMap(({ src, hasModernSource }) => {
+          const { bytes = 0, type = '' } = site.resources.get(src) ?? {};
+          const format = /^image\/(jpe?g|png|gif)\b/i.exec(type)?.[1];
+          // Above the limit, image-weight already reports it.
+          return format && !hasModernSource && bytes > MIN_IMAGE_KB * 1024 && bytes <= t.maxImageKb * 1024
+            ? [`${Math.round(bytes / 1024)} KB ${format.toUpperCase()} ${src}`]
+            : [];
+        })),
+  },
+  {
+    id: 'image-responsive', severity: 'info', category: 'images',
+    description: `Images above ${MIN_IMAGE_KB} KB should come in several sizes (srcset): phones do not need the largest one`,
+    check: (site) =>
+      perPage(htmlPages(site), 'large image(s) in a single size', (page) =>
+        page.images.flatMap(({ src, responsive }) => {
+          const { bytes = 0, type = '' } = site.resources.get(src) ?? {};
+          return !responsive && bytes > MIN_IMAGE_KB * 1024 && !/svg/i.test(type) ? [`${Math.round(bytes / 1024)} KB ${src}`] : [];
         })),
   },
 

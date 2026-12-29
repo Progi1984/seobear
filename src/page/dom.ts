@@ -20,6 +20,10 @@ export const childrenOf = (node: Node): Node[] => ('childNodes' in node ? node.c
 export const attr = (el: Element | undefined, name: string): string | undefined =>
   el?.attrs.find((a) => a.name === name)?.value;
 
+/** Hidden by its own attributes: style sheets are not read. */
+export const isConcealed = (el: Element): boolean =>
+  attr(el, 'hidden') !== undefined || attr(el, 'aria-hidden') === 'true' || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(attr(el, 'style') ?? '');
+
 /** Parts repeated on every page, or that are not text to read. */
 export const BOILERPLATE: ReadonlySet<string> = new Set(['nav', 'header', 'footer', 'aside', 'form', 'button', 'select', 'dialog']);
 

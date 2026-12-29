@@ -18,6 +18,7 @@ seobear content posts/
 |---|---|
 | Topic | The keyword is in the title, the h1, the first 100 words and one subheading. It is not repeated too often |
 | Reading | Sentences, paragraphs and sections that are too long, with the passages |
+| Sources | Figures ("47% of buyers") and studies ("studies show") without a link or a named source in their paragraph. Names are recognised in common forms, such as "according to Gartner", "a study by Gartner" or "(Gartner, 2023)". Your own figures are listed too: nothing tells them apart. English and French only |
 | Images | Missing, vague or duplicate alt texts |
 | Basics | Missing title, length of the title and description, order of headings, links named "here" |
 
@@ -66,4 +67,4 @@ The limits are in the [configuration](../configuration.md):
 }
 ```
 
-For a published article, [`citability`](ai.md) adds sources, figures and direct answers, and [`audit`](audit.md) adds author, dates and structured data.
+For a published article, [`citability`](ai.md) adds direct answers, clear sections and external sources, and [`audit`](audit.md) adds author, dates and structured data.

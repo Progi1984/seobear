@@ -17,6 +17,8 @@ interface Article {
   sections: Section[];
   paragraphs: { text: string; words: number }[];
   sentences: { text: string; words: number }[];
+  /** Sentences with a figure or a study, in a paragraph without any source. */
+  claims: string[];
   words: number;
   /** Times the keyword is used in the text and its headings. */
   uses: number;
@@ -30,6 +32,31 @@ const OPENING_WORDS = 100;
 const MIN_REPEATED = 5;
 
 const VAGUE_ALT = /^((image|img|photo|picture|pic|screenshot|screen shot|capture|capture d['’]écran|illustration|logo|icon|icône|figure|graph|chart|graphique|untitled|sans titre|dsc|pxl)?[\s_\-\d().]*|\S+\.(jpe?g|png|gif|webp|avif|svg))$/i;
+
+/** Figures and studies that a reader may want to check. "100%" is mostly a way of speaking. */
+const CLAIM = new RegExp([
+  String.raw`(?<![\d.,])(?!100\s?%)\d+([.,]\d+)?\s?(%|percent\b|pour ?cent(?!\p{L}))(?!\s(off|discount|de (réduction|remise|rabais))(?!\p{L}))`,
+  String.raw`\d+([.,]\d+)?\s(millions?|billions?|milliards?)(?!\p{L})`,
+  String.raw`\d+([.,]\d+)?\s?(x|times|fois)\s(more|less|faster|higher|better|plus|moins)(?!\p{L})`,
+  String.raw`(?<!\p{L})(study|studies|research|surveys?|experts)\s(\p{L}+\s)?(shows?|showed|suggests?|finds?|found|says?|agree)(?!\p{L})`,
+  String.raw`(?<!\p{L})(études?|recherches|sondages?|enquêtes?|experts)\s(\p{L}+\s){0,2}(montre|démontre|prouve|indique|révèle|affirme|estime|disent)(nt)?(?!\p{L})`,
+].join('|'), 'iu');
+/** Offers and settings: "Save 20%", "Set the width to 50%". */
+const NOT_A_CLAIM = /^(save|get|enjoy|set|économisez|profitez|bénéficiez|obtenez|réglez|définissez|mettez)(?!\p{L})/iu;
+
+/** A name after the study: "a study by Gartner", "une étude de l'Insee". Names start with a capital letter. */
+const STUDY_BY = String.raw`(?:[Ss]tud(?:y|ies)|[Rr]esearch|[Ss]urveys?|[Rr]eports?|[Dd]ata|[Ff]igures|[Ee]xperts|[Éé]tudes?|[Ee]nquêtes?|[Ss]ondages?|[Rr]apports?|[Cc]hiffres|[Dd]onnées)(?:\s\p{L}+){0,2}\s(?:by|from|of|de|du|des|par|d['’])\s?(?:the\s|la\s|le\s|l['’])?\p{Lu}`;
+/** First words of a sentence that are not a name. */
+const NOT_A_NAME = String.raw`(?:(?:Stud|Survey|Expert|Report|Result|Statistic|Figure|Number|Étude|Enquête|Sondage|Recherche|Résultat|Donnée|Chiffre)\p{L}*|Research|Data|This|That|It|He|She|We|They|Our|One|Another|The|An?|Une?|Les?|La|Des|Cela|Ceci|Ce|Il|Elle|On|Nous)(?!\p{L})`;
+const NAMED_SOURCES = [
+  /(?<!\p{L})(according to|selon|d['’]après)\s+(?!(an?|une?|des|some|several|many|plusieurs|certain(e?s)?|(les |the )?(experts?|études|studies))(?!\p{L}))|(?<!\p{L})sources?\s?:|\[\^?\d+\]/iu,
+  new RegExp(String.raw`(?<!\p{L})${STUDY_BY}`, 'u'),
+  // "(Gartner, 2023)"
+  /\(\p{Lu}[^()]{1,80}(?<!\d)(19|20)\d{2}[a-z]?\)/u,
+  // "A Gartner study found", "L'Insee estime"
+  new RegExp(String.raw`(?<!\p{L})(?!${NOT_A_NAME})\p{Lu}[\p{L}\d&.-]+\s(?:(?:study|survey|research|report|data)\s)?(?:estimates?|estimated|found|finds|says?|said|reports|reported|shows?|showed|estime|indique|affirme|constate|révèle|montre|rapporte|annonce)(?!\p{L})`, 'u'),
+];
+const isSourced = (text: string) => NAMED_SOURCES.some((pattern) => pattern.test(text));
 
 const quoted = (text: string) => `"${text}"`;
 const list = (message: string, details: string[]): Issue | undefined => (details.length ? { message: `${details.length} ${message}`, details } : undefined);
@@ -101,6 +128,11 @@ export const CONTENT_RULES: ContentRule[] = [
         [readContent(page).intro, ...sections].filter((s) => s.proseWords > maxSectionWords).map((s) => `${s.proseWords} words: ${excerpt(s.heading) || '(before the first subheading)'}`)),
   },
   {
+    id: 'content-claim-source', severity: 'info', category: 'content',
+    description: 'Figures and studies should have their source next to them: a link, or the name of who says it',
+    check: ({ claims }) => list('claim(s) without a source in their paragraph', claims.map(excerpt)),
+  },
+  {
     id: 'content-alt-vague', severity: 'info', category: 'images',
     description: 'The alt text should say what the image shows, not "image" or a file name',
     check: ({ page }) =>
@@ -129,8 +161,9 @@ function sentencesOf(text: string, lang: string | undefined): string[] {
     segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' });
   }
   // "Name · Name · Name" is a list, not a long sentence.
+  // Unicode rules join "... chairs. 47% of ..."; short words before the dot may be abbreviations ("art. 3").
   const sentences: string[] = [];
-  for (const part of text.split(/[·•|]/)) {
+  for (const part of text.split(/[·•|]|(?<=\p{L}{4}[.!?…])\s+(?=\d)/u)) {
     // Far longer than any paragraph: a sentence is only cut in texts that are not written for readers.
     for (const piece of pieces(part, 20_000)) {
       for (const { segment } of segmenter.segment(piece)) if (segment.trim()) sentences.push(segment.trim());
@@ -158,6 +191,11 @@ function readArticle(page: Page, keywordText: string | undefined, forcedLang: st
     h1: page.headings.find((h) => h.level === 1)?.text,
     opening: opening.join(' ').split(' ').slice(0, OPENING_WORDS).join(' '),
     sentences: paragraphs.flatMap((p) => sentencesOf(p.text, lang)).map((text) => ({ text, words: countWords(text) })),
+    claims: page.blocks.flatMap((b, i) => {
+      const next = page.blocks[i + 1]?.text ?? '';
+      if (b.type !== 'paragraph' || b.linked || isSourced(b.text) || /^sources?(?!\p{L})/iu.test(next)) return [];
+      return sentencesOf(b.text, lang).filter((text) => CLAIM.test(text) && !NOT_A_CLAIM.test(text));
+    }),
     uses: keyword ? page.blocks.reduce((sum, b) => sum + keyword.count(b.text), 0) : 0,
   };
 }

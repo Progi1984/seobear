@@ -306,6 +306,28 @@ export const PAGE_RULES: PageRule[] = [
     description: 'Images need width and height to avoid layout shifts',
     check: (p) => list('image(s) without dimensions', p.images.filter((i) => !i.hasSize).map((i) => i.src || '(inline image)')),
   },
+  {
+    id: 'image-lazy-main', severity: 'warning', category: 'images',
+    description: 'The main image, at the top of the page, should not wait: loading="lazy" delays it',
+    check: (p) => (p.mainImage?.lazy ? `The first large image has loading="lazy": ${p.mainImage.src || '(inline image)'}` : undefined),
+  },
+
+  // Screen readers, and AI agents that act for a visitor
+  {
+    id: 'fake-button', severity: 'info', category: 'accessibility',
+    description: 'Use <button> or <a href>: assistive tools and AI agents do not see a click handler on another element',
+    check: (p) => list('element(s) that only look like a button', p.controls.fakeButtons),
+  },
+  {
+    id: 'button-name', severity: 'info', category: 'accessibility',
+    description: 'Buttons need a text or an aria-label',
+    check: (p) => list('button(s) without a name', p.controls.unnamed),
+  },
+  {
+    id: 'field-label', severity: 'info', category: 'accessibility',
+    description: 'Form fields need a label, so that people and AI agents know what to fill in',
+    check: (p) => list('field(s) without a label', p.controls.unlabelled),
+  },
 
   // Structured data and sharing
   {
