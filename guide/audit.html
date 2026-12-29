@@ -1093,6 +1093,12 @@
 </tr>
 </tbody>
 </table>
+<p>Three rules are about how images load:</p>
+<ul>
+<li><code>image-lazy-main</code>: the main image must not have <code>loading="lazy"</code>, which delays it. It is the first image of the content with a <code>width</code> of 250 or more, near the top. Nothing is reported when an image without <code>width</code> comes first, as it may be the main one.</li>
+<li><code>image-format</code> and <code>image-responsive</code>: images above 100 KB should come in WebP or AVIF, and in several sizes. They need <code>crawl</code>, which reads the weight of images.</li>
+</ul>
+<p>Buttons and form fields are checked too: screen readers and AI agents that act for a visitor need their name. Click handlers added by a script cannot be seen, only the <code>onclick</code> attribute.</p>
 <p>Every problem has a rule, listed in the <a href="../reference/rules.html">reference</a>.</p>
 <h2 id="crawling">Crawling<a class="headerlink" href="#crawling" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>seobear<span class="w"> </span>crawl<span class="w"> </span>https://example.com<span class="w"> </span>--max-pages<span class="w"> </span><span class="m">2000</span><span class="w"> </span>--exclude<span class="w"> </span><span class="s1">'*/search*'</span>

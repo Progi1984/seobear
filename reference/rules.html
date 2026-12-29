@@ -899,6 +899,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#accessibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        accessibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ai" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1128,6 +1139,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#accessibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        accessibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ai" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1335,7 +1357,38 @@
 
 
 <h1 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h1>
-<p>Generated from the code: 136 rules. The severity of each one can be changed in the <a href="../configuration.html">configuration</a>.</p>
+<p>Generated from the code: 143 rules. The severity of each one can be changed in the <a href="../configuration.html">configuration</a>.</p>
+<h2 id="accessibility">accessibility<a class="headerlink" href="#accessibility" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Severity</th>
+<th>What it checks</th>
+<th>How to fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fake-button</code></td>
+<td>info</td>
+<td>Use &lt;button&gt; or &lt;a href&gt;: assistive tools and AI agents do not see a click handler on another element</td>
+<td>Replace clickable elements with real buttons or links</td>
+</tr>
+<tr>
+<td><code>button-name</code></td>
+<td>info</td>
+<td>Buttons need a text or an aria-label</td>
+<td>Give every button a text or an aria-label</td>
+</tr>
+<tr>
+<td><code>field-label</code></td>
+<td>info</td>
+<td>Form fields need a label, so that people and AI agents know what to fill in</td>
+<td>Give every form field a label</td>
+</tr>
+</tbody>
+</table>
 <h2 id="ai">ai<a class="headerlink" href="#ai" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1643,6 +1696,12 @@
 <td>Long stretches of text need subheadings</td>
 <td>Add subheadings to long sections</td>
 </tr>
+<tr>
+<td><code>content-claim-source</code></td>
+<td>info</td>
+<td>Figures and studies should have their source next to them: a link, or the name of who says it</td>
+<td>Link figures and studies to their source</td>
+</tr>
 </tbody>
 </table>
 <h2 id="images">images<a class="headerlink" href="#images" title="Permanent link">&para;</a></h2>
@@ -1669,10 +1728,28 @@
 <td>Set the width and height of images</td>
 </tr>
 <tr>
+<td><code>image-lazy-main</code></td>
+<td>warning</td>
+<td>The main image, at the top of the page, should not wait: loading="lazy" delays it</td>
+<td>Remove loading="lazy" from the main image</td>
+</tr>
+<tr>
 <td><code>image-weight</code></td>
 <td>warning</td>
 <td>Images should be compressed</td>
 <td>Compress images, in WebP or AVIF</td>
+</tr>
+<tr>
+<td><code>image-format</code></td>
+<td>info</td>
+<td>JPEG, PNG and GIF images above 100 KB are lighter in WebP or AVIF</td>
+<td>Convert images to WebP or AVIF</td>
+</tr>
+<tr>
+<td><code>image-responsive</code></td>
+<td>info</td>
+<td>Images above 100 KB should come in several sizes (srcset): phones do not need the largest one</td>
+<td>Offer several sizes of large images with srcset</td>
 </tr>
 <tr>
 <td><code>content-alt-vague</code></td>
