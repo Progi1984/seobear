@@ -3,8 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-const ROOT = join(__dirname, '..');
+import { PROJECT } from './helpers/project';
 
 /** Runs the script of the action with a fake seobear, that prints its arguments and does as its code says. */
 async function runAction(inputs: { url?: string; command?: string; args?: string; summary?: string }, fake = '') {
@@ -18,7 +17,7 @@ async function runAction(inputs: { url?: string; command?: string; args?: string
     console.log(JSON.stringify(args));
     const summary = args.at(-1).split('markdown=')[1];
     ${fake}`);
-  const child = spawn('bash', [join(ROOT, 'scripts', 'action.sh')], {
+  const child = spawn('bash', [join(PROJECT, 'scripts', 'action.sh')], {
     env: {
       PATH: process.env.PATH, GITHUB_ACTION_PATH: dir, GITHUB_STEP_SUMMARY: summaryFile,
       SEOBEAR_URL: inputs.url ?? 'https://a.com', SEOBEAR_COMMAND: inputs.command ?? 'crawl', SEOBEAR_ARGS: inputs.args ?? '', SEOBEAR_SUMMARY: inputs.summary ?? 'true',

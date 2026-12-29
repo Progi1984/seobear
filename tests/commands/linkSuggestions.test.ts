@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { linkSuggestions, suggestLinks } from '../../src/commands/linkSuggestions';
 import { defaultConfig } from '../../src/core/config';
 import { siteFrom } from '../helpers/site';
+import { atMost } from '../helpers/project';
 
 test('suggests contextual links with a precise text', () => {
   const site = siteFrom({
@@ -85,5 +86,5 @@ test('large sites are read quickly', () => {
   const site = siteFrom({ '/': HOME, ...pages });
   const startedAt = Date.now();
   suggestLinks(site, 5);
-  expect(Date.now() - startedAt).toBeLessThan(6000);
+  expect(Date.now() - startedAt).toBeLessThan(atMost(6000));
 });

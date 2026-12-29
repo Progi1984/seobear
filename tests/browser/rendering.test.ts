@@ -12,8 +12,8 @@ import { isLocalHost } from '../../src/utils/network';
 import { credentialScope } from '../../src/utils/target';
 import { runCli } from '../helpers/cli';
 import { startServer, type TestServer } from '../helpers/server';
+import { PROJECT } from '../helpers/project';
 
-const ROOT = join(__dirname, '..', '..');
 const TEXT = 'word '.repeat(60);
 const send = (res: ServerResponse, body: string, headers: Record<string, string> = {}, status = 200) =>
   void res.writeHead(status, { 'content-type': 'text/html', ...headers }).end(body);
@@ -159,16 +159,16 @@ test('finds the Playwright of the project when seobear is installed elsewhere', 
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'seobear-')));
   const [tool, project] = [join(folder, 'tool'), join(folder, 'project')];
   for (const dir of [tool, project]) mkdirSync(join(dir, 'node_modules'), { recursive: true });
-  for (const name of ['src', 'package.json', 'tsconfig.json']) cpSync(join(ROOT, name), join(tool, name), { recursive: true });
-  for (const name of readdirSync(join(ROOT, 'node_modules'))) {
+  for (const name of ['src', 'package.json', 'tsconfig.json']) cpSync(join(PROJECT, name), join(tool, name), { recursive: true });
+  for (const name of readdirSync(join(PROJECT, 'node_modules'))) {
     const isPlaywright = /^playwright/.test(name);
-    symlinkSync(join(ROOT, 'node_modules', name), join(isPlaywright ? project : tool, 'node_modules', name));
+    symlinkSync(join(PROJECT, 'node_modules', name), join(isPlaywright ? project : tool, 'node_modules', name));
   }
   const script = join(tool, 'find.ts');
   writeFileSync(script, `import { findPlaywright } from './src/browser/playwright'; findPlaywright().then((p) => console.log(typeof p?.chromium));`);
   const { execFileSync } = await import('node:child_process');
   const find = (cwd: string) =>
-    execFileSync(process.execPath, ['-r', join(ROOT, 'node_modules/ts-node/register/transpile-only.js'), script], { cwd, env: { ...process.env, TS_NODE_PROJECT: join(tool, 'tsconfig.json') } }).toString().trim();
+    execFileSync(process.execPath, ['-r', join(PROJECT, 'node_modules/ts-node/register/transpile-only.js'), script], { cwd, env: { ...process.env, TS_NODE_PROJECT: join(tool, 'tsconfig.json') } }).toString().trim();
   expect(find(project)).toBe('object');
   expect(find(folder)).toBe('undefined');
 });

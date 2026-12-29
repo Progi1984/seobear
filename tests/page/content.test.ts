@@ -10,6 +10,7 @@ import { guessLanguage, Keyword } from '../../src/page/keyword';
 import { runCli } from '../helpers/cli';
 import { pageFrom } from '../helpers/page';
 import { startServer } from '../helpers/server';
+import { atMost } from '../helpers/project';
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `word${'abcdefghij'[i % 10]}`).join(' ');
 const audit = (html: string, options: { keyword?: string; lang?: string } = {}) => auditContent(pageFrom(html), options, defaultConfig());
@@ -152,7 +153,7 @@ test('shows addresses as they are written, and survives lone or repeated markers
   readDraft(join(dir, 'c.md'));
   readDraft(join(dir, 'd.md'));
   expect(audit(`<main><p>${'Some words here. '.repeat(10_000)}</p></main>`)).toMatchObject({ words: 30_000, sentences: expect.closeTo(10_000, -2) });
-  expect(Date.now() - start).toBeLessThan(5000);
+  expect(Date.now() - start).toBeLessThan(atMost(5000));
 });
 
 test('reads MDX without its imports and components', () => {
@@ -187,4 +188,17 @@ test('what cannot be read is told, and does not lose the rest', async () => {
   expect(empty.stderr).toContain('No text to check in empty.md');
   const sarif = await runCli(['content', join(dir, 'untitled.md'), '--format', 'sarif'], { cwd: dir });
   expect(sarif.stdout).toContain('"uri": "untitled.md"');
+});
+
+test('reads the usual forms of front matter', () => {
+  const fields = (text: string) => frontMatter(text).fields;
+  expect(fields('+++\ntitle = "Say \\"hi\\""\n+++\nText')).toEqual({ title: 'Say "hi"' });
+  expect(fields("---\ntitle: 'It''s here' # note\ndescription: >\n  On two\n  lines\ntags: [a, b]\nauthor:\n  name: Jo\nlang: fr # French\n---\n")).toEqual({
+    title: "It's here", description: 'On two lines', lang: 'fr',
+  });
+  expect(fields('---\nkeyword:\n  - "blue chair"\n  - other\n---\n')).toEqual({ keyword: 'blue chair' });
+  expect(fields('---\nkeyword: [blue chair, other]\n---\n')).toEqual({ keyword: 'blue chair' });
+  // A line in the middle of the text is no front matter.
+  expect(frontMatter('Text\n---\ntitle: x\n---\n').fields).toEqual({});
+  expect(() => draftFiles(mkdtempSync(join(tmpdir(), 'seobear-')))).toThrow('No .md, .mdx or .html file');
 });

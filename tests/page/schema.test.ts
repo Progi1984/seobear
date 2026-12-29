@@ -139,3 +139,15 @@ test('a page in error does not lose the others', async () => {
   expect(report.table!.rows.map((r) => r[0])).toEqual(['https://a.com/a']);
   expect(report.failures).toEqual(['https://a.com/gone answers 404', 'https://a.com/slow: timeout']);
 });
+
+test('describes the site on its start page, and a plain page elsewhere', () => {
+  const graph = (html: string, url: string) => proposeSchema(pageFrom(html, { url }));
+  const home = graph('<html lang="en"><meta property="og:site_name" content="Acme"><title>Home</title>', 'https://a.com/');
+  expect(home.jsonLd['@graph']).toEqual([
+    { '@type': 'Organization', '@id': 'https://a.com/#organization', url: 'https://a.com/', name: 'Acme' },
+    { '@type': 'WebSite', '@id': 'https://a.com/#website', url: 'https://a.com/', name: 'Acme', inLanguage: 'en' },
+  ]);
+  expect(home.missing).toEqual(['Organization.logo', 'Organization.sameAs (your official profiles)']);
+  const other = graph('<title>About us</title>', 'https://a.com/about').jsonLd['@graph'] as { '@type': string; name?: string }[];
+  expect(other.map((i) => [i['@type'], i.name])).toEqual([['WebPage', 'About us'], ['BreadcrumbList', undefined]]);
+});

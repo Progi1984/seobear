@@ -1,0 +1,22 @@
+{
+  "all": true,
+  "src": [
+    "src"
+  ],
+  "include": [
+    "src/**",
+    "coverage/build/src/**"
+  ],
+  "exclude": [],
+  "reporter": [
+    "text",
+    "html"
+  ],
+  "reports-dir": "coverage/report",
+  "temp-directory": "coverage/tmp",
+  "check-coverage": true,
+  "lines": 99,
+  "statements": 99,
+  "functions": 99,
+  "branches": 94
+}

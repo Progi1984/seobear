@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { referringDomains } from '../../src/commands/openData';
 import { defaultConfig } from '../../src/core/config';
+import { startServer } from '../helpers/server';
 import { authorityScore, findSources, lineBlocks, resolveNames, WebGraph } from '../../src/data/commonCrawl';
 
 /** Cuts the text in chunks of `size` bytes, to test lines split anywhere. */
@@ -58,4 +59,31 @@ test('authority goes from 100 to 0', () => {
   expect(authorityScore(1)).toBe(100);
   expect(authorityScore(1000)).toBeGreaterThan(authorityScore(100_000));
   expect(authorityScore(500_000_000)).toBe(0);
+});
+
+test('resumes a download that stops, and gives up on a missing file', async () => {
+  const file = gzipSync('1\t9\t2\t0.1\tcom.a\t1\n');
+  const ranges: (string | undefined)[] = [];
+  const server = await startServer((req, res) => {
+    if (req.url!.includes('lost')) return void res.writeHead(404).end();
+    ranges.push(req.headers.range);
+    const from = Number(/=(\d+)/.exec(req.headers.range ?? '')?.[1] ?? 0);
+    res.writeHead(from ? 206 : 200, { 'content-length': file.length - from });
+    if (from) return void res.end(file.subarray(from));
+    // The connection is lost after 10 bytes.
+    res.write(file.subarray(0, 10), () => setTimeout(() => res.destroy(), 50));
+  });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => realFetch(server.url + new URL(input as string).pathname, init);
+  const graphOf = (release: string) => new WebGraph({ release, cacheDir: mkdtempSync(join(tmpdir(), 'seobear-')), onProgress: (_, read, total) => void progress.push([read, total]) });
+  const progress: [number, number][] = [];
+  try {
+    expect((await graphOf('test').ranks(['a.com'])).get('a.com')).toEqual({ domain: 'a.com', harmonicRank: 1, pageRank: 2, hosts: 1 });
+    expect(ranges).toEqual([undefined, 'bytes=10-']);
+    expect(progress.at(-1)).toEqual([file.length, file.length]);
+    await expect(graphOf('lost').ranks(['a.com'])).rejects.toThrow('file not found');
+  } finally {
+    globalThis.fetch = realFetch;
+    await server.close();
+  }
 });

@@ -137,3 +137,19 @@ test('refuses impossible scores and warns about credentials', async () => {
   expect(stderr).toContain('does not receive SEOBEAR_AUTH');
   expect(stderr).not.toContain('secret');
 });
+
+test('passes the options on, and explains why Lighthouse gave up', async () => {
+  const cwd = project(`require('fs').writeFileSync('args.json', JSON.stringify(process.argv.slice(2)));
+    console.log(JSON.stringify({ categories: {}, audits: {}, runtimeError: { code: 'NO_FCP', message: 'The page did not paint any content' } }))`);
+  const { code, stderr } = await runCli(['lighthouse', 'https://example.com', '--runs', '1', '--desktop', '--allow-trackers'], { cwd });
+  expect([code, stderr.trim()]).toEqual([2, '[ERROR] Lighthouse failed on https://example.com/: The page did not paint any content']);
+  const args = JSON.parse(readFileSync(join(cwd, 'args.json'), 'utf8')) as string[];
+  expect(args).toContain('--preset=desktop');
+  expect(args.filter((a) => /blocked-url|extra-headers/.test(a))).toEqual([]);
+});
+
+test('says how to install Lighthouse', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'seobear-'));
+  const { code, stderr } = await runCli(['lighthouse', 'https://example.com'], { cwd, env: { PATH: '' } });
+  expect([code, stderr]).toEqual([2, expect.stringContaining('npm install lighthouse')]);
+});

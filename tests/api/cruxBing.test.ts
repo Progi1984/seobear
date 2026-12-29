@@ -75,3 +75,11 @@ test('IndexNow checks the key file before submitting', async () => {
   await indexNow(urls, 'abcdefgh', site('abcdefgh\n'), defaultConfig(), { fetchImpl });
   expect(calls[0].body).toMatchObject({ host: 'a.com', key: 'abcdefgh', urlList: ['https://a.com/'] });
 });
+
+test('IndexNow refuses bad keys and lists', async () => {
+  const submit = (key: string, list: URL[]) => indexNow(list, key, new HttpClient({ fetchImpl: fakeFetch({}) }), defaultConfig());
+  await expect(submit('short', urls)).rejects.toThrow('8 to 128 letters');
+  await expect(submit('abcdefgh', [])).rejects.toThrow('No URL to submit');
+  await expect(submit('abcdefgh', [...urls, new URL('https://b.com/')])).rejects.toThrow('same host');
+  await expect(submit('abcdefgh', Array<URL>(10_001).fill(urls[0]))).rejects.toThrow('10000 URLs at most');
+});

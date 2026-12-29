@@ -14,6 +14,7 @@ import { fakeApi, withEnv } from '../helpers/api';
 import { runCli } from '../helpers/cli';
 import { ALL_RULES, RULE_IDS } from '../../src/core/registry';
 import type { Finding, Report } from '../../src/core/types';
+import { atMost } from '../helpers/project';
 
 const u = (path: string) => `https://a.com${path}`;
 const finding = (rule: string, severity: Finding['severity'], url: string): Finding => ({ rule, severity, url, category: 'c', message: 'm' });
@@ -98,7 +99,7 @@ test('plan checks its files before anything else', async () => {
 test('a large crawl is planned quickly', () => {
   const startedAt = Date.now();
   buildPlan({ crawl: crawl(Array.from({ length: 40_000 }, (_, i) => finding('image-alt', 'warning', u(`/${i}`)))) });
-  expect(Date.now() - startedAt).toBeLessThan(3000);
+  expect(Date.now() - startedAt).toBeLessThan(atMost(3000));
 });
 
 test('field data: its absence is said, and an error does not lose the plan', async () => {
