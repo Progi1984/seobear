@@ -18,6 +18,18 @@ type Line =
   | { type: 'page'; url: string; at: number; length: number; savedAt: string; value: Light }
   | { type: 'check'; url: string; value: Checked };
 
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** Whether a line can be used. A page always follows its content, whose place it gives. */
+function isLine(line: unknown, previous: { type: string; at: number; length: number }): line is Line {
+  if (!isObject(line)) return false;
+  const { type, url, value } = line;
+  if (type === 'content') return isObject(value);
+  if (type === 'check') return typeof url === 'string' && isObject(value);
+  return type === 'page' && typeof url === 'string' && typeof line.savedAt === 'string'
+    && previous.type === 'content' && line.at === previous.at && line.length === previous.length
+    && isObject(value) && [value.links, value.images, value.resources].every(Array.isArray);
+}
+
 const READ_SIZE = 1024 * 1024;
 const NEWLINE = 10;
 
@@ -147,20 +159,25 @@ export class PageStore {
     const refuse = (reason: string): never => {
       throw new UsageError(`${this.file} ${reason}. Use another file, or delete it to start again`);
     };
+    let previous = { type: '', at: 0, length: 0 };
     const accept = (text: string) => {
-      let line: Line;
+      let line: unknown;
       try {
-        line = JSON.parse(text) as Line;
+        line = JSON.parse(text);
       } catch {
-        return refuse('is not a crawl in progress');
+        return refuse(start === 0 ? 'is not a crawl in progress' : 'is damaged');
       }
-      if (typeof line !== 'object' || line === null) return refuse('is damaged');
       if (start === 0) {
-        if (line.type !== 'crawl') return refuse('is not a crawl in progress');
-        if (line.version !== VERSION) return refuse(`comes from seobear ${line.version}`);
+        if (!isObject(line) || line.type !== 'crawl') return refuse('is not a crawl in progress');
+        if (line.version !== VERSION) return refuse(`comes from seobear ${String(line.version)}`);
         if (line.key !== key) return refuse('belongs to a crawl of another site or with other options');
-      } else if (line.type === 'page') {
-        this.saved.set(line.url, { at: start, length: Buffer.byteLength(text) + 1 });
+        return;
+      }
+      if (!isLine(line, previous)) return refuse('is damaged');
+      const place = { at: start, length: Buffer.byteLength(text) + 1 };
+      previous = { type: line.type, ...place };
+      if (line.type === 'page') {
+        this.saved.set(line.url, place);
         if (!this.oldest || line.savedAt < this.oldest) this.oldest = line.savedAt;
       } else if (line.type === 'check') {
         this.checks.set(line.url, line.value);

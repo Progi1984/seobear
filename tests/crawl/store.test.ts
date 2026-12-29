@@ -66,6 +66,27 @@ test('never touches a file that is something else', () => {
   expect(() => PageStore.resumable(store.file, 'other')).toThrow('another site');
 });
 
+test('refuses damaged lines, and leaves the file as it is', () => {
+  const store = PageStore.resumable(tempFile(), 'k');
+  store.add('https://a.com/', pageFrom(html));
+  store.addCheck('https://b.com/', { status: 404 });
+  store.close(false);
+  const [first, content, page, check] = readFileSync(store.file, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  const damaged: unknown[][] = [
+    [null], [5], [[]], [{}], [{ type: 'other' }], [{ ...content, value: 5 }], [{ ...check, url: undefined }],
+    // A page without its content, without address, or with a value cut short.
+    [page], [content, check, page], [content, { ...page, url: undefined }], [content, { ...page, length: 5 }], [content, { ...page, value: {} }],
+  ];
+  for (const lines of damaged) {
+    const text = [first, ...lines].map((line) => `${JSON.stringify(line)}\n`).join('');
+    writeFileSync(store.file, text);
+    expect(() => PageStore.resumable(store.file, 'k'), text).toThrow('is damaged. Use another file');
+    expect(readFileSync(store.file, 'utf8')).toBe(text);
+  }
+  writeFileSync(store.file, `${JSON.stringify(first)}\n{"type":\n`);
+  expect(() => PageStore.resumable(store.file, 'k')).toThrow('is damaged');
+});
+
 test('a page that cannot be written stays in memory', () => {
   const store = PageStore.temporary();
   const page = pageFrom(html);
