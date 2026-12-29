@@ -423,6 +423,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../guide/content.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write articles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../guide/browser.html" class="md-nav__link">
         
   
@@ -1258,7 +1286,7 @@
 
 
 <h1 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h1>
-<p>Generated from the code: 118 rules. The severity of each one can be changed in the <a href="../configuration.html">configuration</a>.</p>
+<p>Generated from the code: 129 rules. The severity of each one can be changed in the <a href="../configuration.html">configuration</a>.</p>
 <h2 id="ai">ai<a class="headerlink" href="#ai" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1487,6 +1515,60 @@
 <td>Almost identical pages compete with each other: merge them or make them different</td>
 <td>Merge pages with almost the same text, or make them different</td>
 </tr>
+<tr>
+<td><code>content-title-missing</code></td>
+<td>warning</td>
+<td>An article needs a title</td>
+<td>Give the article a title</td>
+</tr>
+<tr>
+<td><code>content-keyword-title</code></td>
+<td>warning</td>
+<td>The title should name the topic of the article</td>
+<td>Name the topic in the title</td>
+</tr>
+<tr>
+<td><code>content-keyword-h1</code></td>
+<td>warning</td>
+<td>The h1 should name the topic of the article</td>
+<td>Name the topic in the h1</td>
+</tr>
+<tr>
+<td><code>content-keyword-intro</code></td>
+<td>warning</td>
+<td>The first 100 words should say what the article is about</td>
+<td>Say what the article is about in its first sentences</td>
+</tr>
+<tr>
+<td><code>content-keyword-headings</code></td>
+<td>info</td>
+<td>At least one subheading should name the topic of the article</td>
+<td>Name the topic in a subheading, where it reads naturally</td>
+</tr>
+<tr>
+<td><code>content-keyword-repeated</code></td>
+<td>warning</td>
+<td>Repeating the keyword too often tires readers, and search engines treat it as spam</td>
+<td>Replace repetitions with pronouns, synonyms or nothing</td>
+</tr>
+<tr>
+<td><code>content-long-sentence</code></td>
+<td>info</td>
+<td>Long sentences are hard to follow</td>
+<td>Cut long sentences in two</td>
+</tr>
+<tr>
+<td><code>content-long-paragraph</code></td>
+<td>info</td>
+<td>Long paragraphs discourage readers, on phones most of all</td>
+<td>Split long paragraphs, one idea in each</td>
+</tr>
+<tr>
+<td><code>content-long-section</code></td>
+<td>info</td>
+<td>Long stretches of text need subheadings</td>
+<td>Add subheadings to long sections</td>
+</tr>
 </tbody>
 </table>
 <h2 id="images">images<a class="headerlink" href="#images" title="Permanent link">&para;</a></h2>
@@ -1517,6 +1599,18 @@
 <td>warning</td>
 <td>Images should be compressed</td>
 <td>Compress images, in WebP or AVIF</td>
+</tr>
+<tr>
+<td><code>content-alt-vague</code></td>
+<td>info</td>
+<td>The alt text should say what the image shows, not "image" or a file name</td>
+<td>Say what the image shows</td>
+</tr>
+<tr>
+<td><code>content-alt-duplicate</code></td>
+<td>info</td>
+<td>Different images need different alt texts</td>
+<td>Describe each image with its own text</td>
 </tr>
 </tbody>
 </table>
@@ -2219,6 +2313,22 @@
 <tr>
 <td><code>nearDuplicatePercent</code></td>
 <td>80</td>
+</tr>
+<tr>
+<td><code>maxSentenceWords</code></td>
+<td>30</td>
+</tr>
+<tr>
+<td><code>maxParagraphWords</code></td>
+<td>150</td>
+</tr>
+<tr>
+<td><code>maxSectionWords</code></td>
+<td>300</td>
+</tr>
+<tr>
+<td><code>maxKeywordPercent</code></td>
+<td>4</td>
 </tr>
 <tr>
 <td><code>maxArticleMonths</code></td>
