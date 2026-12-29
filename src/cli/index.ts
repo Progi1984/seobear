@@ -30,11 +30,14 @@ import {
   withNetworkOptions,
   withRenderOption,
   withReportOptions,
+  withResumeOption,
+  withStore,
   withTrackerOption,
   type CrawlFlags,
   type NetworkOptions,
   type RenderFlag,
   type ReportOptions,
+  type ResumeFlag,
   type TrackerFlag,
 } from './options';
 import { registerDataCommands } from './data';
@@ -108,7 +111,7 @@ export function buildProgram(): Command {
     publishAudit(report, failures, options, config);
   });
 
-  withBaselineOption(
+  withResumeOption(withBaselineOption(
     withReportOptions(
       withCrawlOptions(
         withRenderOption(
@@ -116,13 +119,14 @@ export function buildProgram(): Command {
         ),
       ),
     ),
-  ).action(async (input: string, options: NetworkOptions & ReportOptions & CrawlFlags & RenderFlag) => {
+  )).action(async (input: string, options: NetworkOptions & ReportOptions & CrawlFlags & RenderFlag & ResumeFlag) => {
     validateReportOptions(options);
     const config = readConfig(options);
     const start = parseTarget(input);
     const { onProgress, clear } = crawlProgress();
-    const report = await withLoader(options, start, config, (client, loadPage) =>
-      crawlCommand(start, crawlOptions(options, config), config, { client, loadPage, onProgress }),
+    const report = await withStore(options, start.href, config, (store) =>
+      withLoader(options, start, config, (client, loadPage) =>
+        crawlCommand(start, crawlOptions(options, config), config, { client, loadPage, onProgress, store })),
     ).finally(clear);
     publish(report, options, config);
   });

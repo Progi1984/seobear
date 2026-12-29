@@ -20,13 +20,15 @@ import { err, stripControl } from '../utils/output';
 import { bareHost, parseTarget, UsageError } from '../utils/target';
 import {
   checkWritable, collect, crawlOptions, crawlProgress, createClient, percentage, positiveInt, publish, readConfig, validateReportOptions, withBaselineOption, withCrawlOptions, withLoader, withNetworkOptions, withRenderOption, withReportOptions,
-  type CrawlFlags, type NetworkOptions, type RenderFlag, type ReportOptions, type TrackerFlag,
+  withResumeOption, withStore,
+  type CrawlFlags, type NetworkOptions, type RenderFlag, type ReportOptions, type ResumeFlag, type TrackerFlag,
 } from './options';
 import { runReport } from './search';
 
-export type SiteFlags = ReportOptions & CrawlFlags & NetworkOptions & RenderFlag & TrackerFlag;
+export type SiteFlags = ReportOptions & CrawlFlags & NetworkOptions & RenderFlag & TrackerFlag & ResumeFlag;
 
-export const withSiteOptions = (command: Command) => withReportOptions(withCrawlOptions(withRenderOption(withNetworkOptions(command))));
+export const withSiteOptions = (command: Command) =>
+  withReportOptions(withResumeOption(withCrawlOptions(withRenderOption(withNetworkOptions(command)))));
 
 /** Report of a previous crawl, that must be about the same site. */
 function savedCrawl(file: string, input: string): Report {
@@ -39,11 +41,12 @@ function savedCrawl(file: string, input: string): Report {
   return report;
 }
 
-async function newCrawl(input: string, flags: SiteFlags, config: Config): Promise<Report> {
-  const start = parseTarget(input);
+/** Gives a task what it needs to crawl. The pages cannot be read once it is over. */
+async function withCrawl<T>(start: URL, flags: SiteFlags, config: Config, task: (dependencies: CrawlDependencies) => Promise<T>): Promise<T> {
   const { onProgress, clear } = crawlProgress();
-  return withLoader(flags, start, config, (client, loadPage) =>
-    crawlCommand(start, crawlOptions(flags, config), config, { client, loadPage, onProgress })).finally(clear);
+  return withStore(flags, start.href, config, (store) =>
+    withLoader(flags, start, config, (client, loadPage) => task({ client, loadPage, onProgress, store })),
+  ).finally(clear);
 }
 
 /** Core Web Vitals of the host that was crawled. The crawl is not lost when they cannot be read. */
@@ -58,12 +61,11 @@ export async function fieldData(crux: Crux, origin: string, config: Config): Pro
   }
 }
 
-export async function crawlSite(input: string, flags: SiteFlags, config: Config): Promise<Site> {
+/** Crawls the pages of a site, for the commands that only read their text. */
+async function withSite<T>(input: string, flags: SiteFlags, config: Config, task: (site: Site) => T): Promise<T> {
   const start = parseTarget(input);
-  const { onProgress, clear } = crawlProgress();
   const options = { ...crawlOptions(flags, config), checkExternal: false, checkResources: false };
-  return withLoader(flags, start, config, (client, loadPage) =>
-    crawl(start.href, options, { client, loadPage, onProgress })).finally(clear);
+  return withCrawl(start, flags, config, async (dependencies) => task(await crawl(start.href, options, dependencies)));
 }
 
 /** Runs a task on pages of a single host, with the network options. */
@@ -141,9 +143,8 @@ export function registerInsightCommands(program: Command): void {
       if (failures.length) throw new Error(failures.join('\n'));
       extras.lighthouse = report;
     }
-    const { onProgress, clear } = crawlProgress();
-    const report = await withLoader(o, start, config, async (client, loadPage) => {
-      const crawled = await crawlOrDefect(start, crawlOptions(o, config), { client, loadPage, onProgress }, config);
+    const report = await withCrawl(start, o, config, async (dependencies) => {
+      const crawled = await crawlOrDefect(start, crawlOptions(o, config), dependencies, config);
       if (crux) {
         // The start page may redirect to another host, such as www: the only one with data.
         try {
@@ -152,8 +153,8 @@ export function registerInsightCommands(program: Command): void {
           extras.failures.push(`Core Web Vitals: ${(error as Error).message}`);
         }
       }
-      return fullReport(crawled, client, extras, { baseline, testRobots: o.aiAccess }, config);
-    }).finally(clear);
+      return fullReport(crawled, dependencies.client, extras, { baseline, testRobots: o.aiAccess }, config);
+    });
     publish(report, { ...o, report: [...(o.report ?? []), ...outputs.map(({ file, format }) => `${format}=${file}`)] }, config);
     if (outputs.length) process.stderr.write(`Report written to ${outputs.map(({ file }) => file).join(', ')}\n`);
     report.failures?.forEach(err);
@@ -169,13 +170,15 @@ export function registerInsightCommands(program: Command): void {
       .option('--limit <n>', 'rows to display', positiveInt, 50),
   ).action((urls: string[], o: SiteFlags & { site?: boolean; minScore?: number; limit: number }) =>
     runReport(o, async (config) => {
+      if (!o.site && o.resume) throw new UsageError('--resume needs --site');
       if (!o.site) return onPages(urls, o, config, (list, loadPage) => citabilityOf(list, loadPage, o, config));
       if (urls.length > 1) throw new UsageError('--site takes a single URL');
-      const site = await crawlSite(urls[0], o, config);
-      const live = [...site.pages.values()].filter((p) => p.isHtml && p.status < 300);
-      if (!live.length) throw new Error(`No page of ${site.origin} could be read`);
-      const pages = live.filter((p) => !p.noindex && (!p.canonical || p.canonical === p.url));
-      return citabilityReport(pages, site.origin, { minScore: o.minScore, limit: o.limit, truncated: site.truncated }, config);
+      return withSite(urls[0], o, config, (site) => {
+        const live = [...site.pages.values()].filter((p) => p.isHtml && p.status < 300);
+        if (!live.length) throw new Error(`No page of ${site.origin} could be read`);
+        const pages = live.filter((p) => !p.noindex && (!p.canonical || p.canonical === p.url));
+        return citabilityReport(pages, site.origin, { minScore: o.minScore, limit: o.limit, truncated: site.truncated }, config);
+      });
     }));
 
   withSiteOptions(
@@ -185,7 +188,7 @@ export function registerInsightCommands(program: Command): void {
       .option('--per-page <n>', 'suggestions for each target page', positiveInt, 5)
       .option('--limit <n>', 'rows to display', positiveInt, 50),
   ).action((url: string, o: SiteFlags & { perPage: number; limit: number }) =>
-    runReport(o, async (config) => linkSuggestions(await crawlSite(url, o, config), o, config)));
+    runReport(o, (config) => withSite(url, o, config, (site) => linkSuggestions(site, o, config))));
 
   withSiteOptions(
     program
@@ -201,7 +204,8 @@ export function registerInsightCommands(program: Command): void {
       const saved = o.crawl ? savedCrawl(o.crawl, url) : undefined;
       const crux = o.crux ? new Crux() : undefined;
       const traffic = o.gsc ? await new SearchConsole().query(siteProperty(o.gsc), periods(28).current, ['page']) : undefined;
-      const crawl = saved ?? await newCrawl(url, o, config);
+      const start = parseTarget(url);
+      const crawl = saved ?? await withCrawl(start, o, config, (dependencies) => crawlCommand(start, crawlOptions(o, config), config, dependencies));
       const field = crux ? await fieldData(crux, String(crawl.data?.origin ?? crawl.target), config) : {};
       return planReport({ crawl, traffic, ...field }, o.limit, config);
     }));

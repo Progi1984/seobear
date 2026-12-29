@@ -42,6 +42,17 @@ seobear crawl https://example.com --max-pages 2000 --exclude '*/search*'
 - The JSON report lists every page with its depth, incoming links and internal PageRank.
 - `near-duplicate` compares the words of the texts, without menus, links and headings. It reports pages that share 80% of them (`nearDuplicatePercent`, from 50 to 100), or that include most of another page. Texts under 20 words, versions of a page linked with hreflang and exact copies, which `duplicate-content` reports, are left out.
 - The health score is the share of internal URLs without error.
+- The text of pages is kept in the temporary folder rather than in memory, and deleted at the end. Set `TMPDIR` to use another disk.
+
+A long crawl can survive an interruption:
+
+```sh
+seobear crawl https://example.com --max-pages 50000 --resume crawl.jsonl
+```
+
+Run the same command again to continue: pages already read are not requested, except those that answered with a server error. The file is deleted once the report is written. It is kept when many pages could not be read, because the site was probably down: run the command again later. It holds the content of the pages, so keep it private when the site is. A crawl started with other headers or credentials cannot be continued, and two crawls cannot use the same file at once.
+
+`--resume` also works with `report`, `plan`, `links` and `citability --site`.
 
 ### Complete report
 

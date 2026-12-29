@@ -4,6 +4,7 @@ import { parsePage, type Page } from '../page/parse';
 import { forEachLimit, pacer } from './pool';
 import { bareHost } from '../utils/target';
 import { crawlDelay, isAllowed, parseRobots, type Robots } from './robots';
+import type { PageStore } from './store';
 import { readSitemaps, type SitemapResult } from './sitemap';
 
 export const ROBOTS_AGENT = 'seobear';
@@ -80,6 +81,8 @@ export interface Site {
   notFoundStatus?: number;
   /** Part of the site was left out (page limit, depth, include, exclude): absence of a link or page proves nothing. */
   truncated: boolean;
+  /** Pages read by an earlier run that this one resumed, and the date of the oldest. */
+  resumed?: { pages: number; since: string };
 }
 
 /** `follow` tells which redirects may be followed, `mayLoad` which files a browser may load for the page. */
@@ -93,6 +96,8 @@ export interface CrawlDependencies {
   client: HttpClient;
   loadPage?: PageLoader;
   onProgress?: (done: number, queued: number) => void;
+  /** Keeps the text of pages out of the memory, and makes it possible to resume. */
+  store?: PageStore;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -128,8 +133,12 @@ async function checkUrl(client: HttpClient, url: string, { pace, follow }: Check
 }
 
 export async function crawl(start: string, options: CrawlOptions, dependencies: CrawlDependencies): Promise<Site> {
-  const { client, onProgress } = dependencies;
-  const loadPage = dependencies.loadPage ?? (async (url, follow) => parsePage(await client.request(url, { follow })));
+  const { client, onProgress, store } = dependencies;
+  const fetchPage: PageLoader = dependencies.loadPage ?? (async (url, follow) => parsePage(await client.request(url, { follow })));
+  const loadPage: PageLoader = async (url, follow, mayLoad) => store?.get(url) ?? (await fetchPage(url, follow, mayLoad));
+  const isSaved = (url: string) => store?.has(url) ?? false;
+  /** Only for pages that are kept. */
+  const keep = (url: string, page: Page) => (store && !isSaved(url) ? store.add(url, page) : page);
 
   const optional = async (url: string) => {
     try {
@@ -157,7 +166,7 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
   };
 
   // The first page decides which host is crawled (example.com may redirect to www.example.com).
-  const first = await loadPage(start, undefined, mayLoad);
+  const first = keep(start, await loadPage(start, undefined, mayLoad));
   const { origin, host } = new URL(first.url);
   siteHost = bareHost(host);
   const isInternal = (url: string) => new URL(url).host === host;
@@ -190,6 +199,7 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
     llmsTxt: llms?.status === 200 && !/html/i.test(llms.headers['content-type'] ?? ''),
     notFoundStatus: missing?.status,
     truncated: options.include.length > 0 || options.exclude.length > 0,
+    ...(store?.resumed ? { resumed: { pages: store.resumed, since: store.oldest! } } : {}),
   };
 
   const delayMs = options.ignoreRobots
@@ -251,16 +261,25 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
   const explore = async (level: string[], startDepth: number | undefined) => {
     for (let depth = startDepth; level.length; depth = depth === undefined ? undefined : depth + 1) {
       const found = new Set<string>();
-      await forEachLimit(level, options.concurrency, async (url) => {
+      const visit = async (url: string) => {
+        let page: Page | undefined;
         try {
-          await pace();
-          const page = await loadPage(url, follow, mayLoad);
-          if (record(url, page, depth) && hasLinks(page)) for (const link of page.links) found.add(link.url);
+          // Saved pages make no request: the delay is not for them.
+          if (!isSaved(url)) await pace();
+          page = await loadPage(url, follow, mayLoad);
         } catch (error) {
           site.visits.set(url, { finalUrl: url, error: message(error), redirected: false });
+          store?.addFailure();
+        }
+        // Out of the "try": a full disk is not a problem of the page.
+        if (page) {
+          page = keep(url, page);
+          if (record(url, page, depth) && hasLinks(page)) for (const link of page.links) found.add(link.url);
         }
         onProgress?.(site.visits.size, queued.size);
-      });
+      };
+      await forEachLimit(level.filter(isSaved), 1, visit);
+      await forEachLimit(level.filter((url) => !isSaved(url)), options.concurrency, visit);
       // The depth of pages found in the sitemap is unknown: with a limit, their links are not followed.
       if (options.maxDepth !== undefined && (depth === undefined || depth >= options.maxDepth)) return;
       level = select(found);
@@ -290,9 +309,13 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
   const check = async (urls: Iterable<string>, results: Map<string, Checked>, isExcluded: (url: string) => boolean = () => false) =>
     forEachLimit(urls, options.concurrency, async (url) => {
       if (isExcluded(url)) return void site.trackers.add(url);
+      const known = store?.getCheck(url);
+      if (known) return void results.set(url, known);
       const isOwn = isInternal(url);
       const follow = (target: string) => !isExcluded(target) && (!isOwn || !isInternal(target) || isPermitted(target));
-      results.set(url, await checkUrl(client, url, { follow, ...(isOwn ? { pace } : {}) }));
+      const result = await checkUrl(client, url, { follow, ...(isOwn ? { pace } : {}) });
+      store?.addCheck(url, result);
+      results.set(url, result);
     });
   if (options.checkExternal) {
     await check(new Set(pages.flatMap((p) => p.links.map((l) => l.url)).filter((u) => !isInternal(u))), site.external, options.isTrackingLink);
