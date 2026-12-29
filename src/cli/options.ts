@@ -294,7 +294,7 @@ export function publish(full: Report, options: ReportOptions, config: Config): v
 }
 
 function write(full: Report, options: ReportOptions, config: Config): void {
-  const report = options.baseline ? applyBaseline(full, readBaseline(options.baseline)) : full;
+  const report = options.baseline ? applyBaseline(full, readBaseline(options.baseline), config) : full;
   // Printed first: nothing is lost if a file cannot be written.
   process.stdout.write(render(report, options.format, ALL_RULES));
   for (const { format, file } of parseReports(options.report)) {

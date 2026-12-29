@@ -164,7 +164,7 @@ export function buildProgram(): Command {
   });
 
   withReportOptions(
-    program.command('diff <before.json> <after.json>').description('Compare two JSON reports: new and fixed problems, changed pages'),
+    program.command('diff <before.json> <after.json>').description('Compare two JSON reports: new and fixed problems, changed pages, lost tags'),
   ).action((before: string, after: string, options: ReportOptions) => {
     validateReportOptions(options);
     const config = readConfig(options);

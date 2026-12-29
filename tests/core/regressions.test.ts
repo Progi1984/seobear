@@ -20,7 +20,7 @@ const report = (findings: Finding[], pages: Record<string, unknown>[] = [{ url: 
   summary: { error: findings.length, warning: 0, info: 0 }, findings, data: { pages }, ...changes,
 });
 const compare = (before: Report, after: Report) => {
-  const { findings, stats } = applyBaseline(after, before);
+  const { findings, stats } = applyBaseline(after, before, defaultConfig());
   return { added: findings.map((f) => [f.message, ...(f.details ?? [])].join(' | ')), fixed: stats['Fixed since baseline'], unread: stats['Known, but not checked this time'] };
 };
 const compareOne = (rule: string, before: [string, string[]?], after: [string, string[]?]) =>
@@ -99,12 +99,12 @@ test('a report made with a baseline can be the next baseline', () => {
   const broken = (...paths: string[]) => finding('broken-link', `${prod}/`, `${paths.length} broken`, paths.map((p) => `404 ${prod}${p} "x"`));
   const unread = finding('title-missing', `${prod}/unread`);
   const second = report([broken('/1', '/2'), finding('h1-missing', `${prod}/`)], undefined, { data: { pages: [{ url: `${prod}/` }], truncated: true } });
-  const filtered = applyBaseline(second, report([broken('/1'), finding('h1-missing', `${prod}/`), unread]));
+  const filtered = applyBaseline(second, report([broken('/1'), finding('h1-missing', `${prod}/`), unread]), defaultConfig());
   expect(filtered.findings.map((f) => f.details)).toEqual([[`404 ${prod}/2 "x"`]]);
   const file = save('rolling.json', filtered);
   expect(readReport(file)).toMatchObject({ summary: { error: 2 } });
   expect(readReport(file).findings).toEqual(expect.arrayContaining(second.findings));
-  expect(applyBaseline(report([...second.findings, unread]), readBaseline(file)).findings).toEqual([]);
+  expect(applyBaseline(report([...second.findings, unread]), readBaseline(file), defaultConfig()).findings).toEqual([]);
 });
 
 /** A site where a slow page changes the order of the crawl. */
@@ -125,8 +125,8 @@ async function crawlSite(origin: string, slow: string): Promise<Report> {
 test('a site that did not change has no new problem, even on a preview', async () => {
   const first = await crawlSite(prod, '/a');
   expect(first.findings.map((f) => f.rule)).toContain('duplicate-title');
-  expect(applyBaseline(await crawlSite(prod, '/b'), first).findings).toEqual([]);
-  const other = applyBaseline(await crawlSite(preview, '/b'), first);
+  expect(applyBaseline(await crawlSite(prod, '/b'), first, defaultConfig()).findings).toEqual([]);
+  const other = applyBaseline(await crawlSite(preview, '/b'), first, defaultConfig());
   expect(other.findings).toEqual([]);
   expect(other.stats['Left out, only due to the other host']).toBeGreaterThan(1);
   const { changed } = diff(save('prod.json', first), save('preview.json', await crawlSite(preview, '/b')), defaultConfig()).data!.pages as PageChanges;

@@ -4,6 +4,7 @@ import type { Finding, Report } from '../core/types';
 import type { PageLoader } from '../crawl/crawler';
 import { HttpError } from '../http/client';
 import { auditPage, UNREACHABLE } from '../page/rules';
+import { pageSignals } from '../page/schema';
 import { siteDefect } from './doctorHttps';
 
 export interface AuditResult {
@@ -49,7 +50,7 @@ export async function audit(urls: URL[], config: Config, loadPage: PageLoader): 
           words: p.wordCount,
           links: p.links.length,
           timeMs: p.timeMs,
-          structuredData: p.jsonLd.flatMap((j) => j.items.map((i) => i['@type'] ?? null)),
+          ...pageSignals(p),
         })),
       },
     },

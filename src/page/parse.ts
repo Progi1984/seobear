@@ -29,6 +29,19 @@ export interface JsonLd {
   error?: string;
 }
 
+export interface Hreflang {
+  lang: string;
+  url: string;
+}
+/** What the server sent, before JavaScript ran. */
+export interface ServerHtml {
+  words: number;
+  title?: string;
+  canonical?: string;
+  noindex: boolean;
+  schemaTypes: string[];
+}
+
 export interface Page {
   requestedUrl: string;
   url: string;
@@ -48,7 +61,8 @@ export interface Page {
   canonicals: string[];
   /** Absolute canonical URL, when there is a valid one. */
   canonical?: string;
-  hreflangs: { lang: string; url: string }[];
+  /** From the HTML and the Link header; a crawl adds those of the sitemap. */
+  hreflangs: Hreflang[];
   headings: { level: number; text: string }[];
   lang?: string;
   viewport?: string;
@@ -81,8 +95,8 @@ export interface Page {
   /** Link with rel="author". */
   hasAuthorLink: boolean;
   contentHash: string;
-  /** Words before JavaScript ran, when the page was rendered in a browser. */
-  rawWordCount?: number;
+  /** Only when the page was rendered in a browser. */
+  server?: ServerHtml;
   /** Why the browser could not render the page: this is then the HTML sent by the server. */
   renderError?: string;
 }
@@ -100,6 +114,16 @@ export function absoluteUrl(href: string, base: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Alternate versions given by the Link header. */
+function headerHreflangs(header: string, base: string): Hreflang[] {
+  return header.split(/,(?=\s*<)/).flatMap((entry) => {
+    const target = /^\s*<([^>]*)>/.exec(entry)?.[1];
+    const lang = /;\s*hreflang\s*=\s*"?([^";\s]+)/i.exec(entry)?.[1];
+    const isAlternate = /;\s*rel\s*=\s*(?:"[^"]*\balternate\b[^"]*"|alternate\b)/i.test(entry);
+    return target !== undefined && lang && isAlternate ? [{ lang, url: absoluteUrl(target, base) ?? '' }] : [];
+  });
 }
 
 const VALUE_DIRECTIVES = /^(max-snippet|max-image-preview|max-video-preview|unavailable_after)$/;
@@ -374,13 +398,16 @@ export function parsePage(result: HttpResult, renderedHtml?: string): Page {
     nofollow: directives.has('nofollow'),
     canonicals,
     canonical: canonicals[0] ? absoluteUrl(canonicals[0], base) : undefined,
-    hreflangs: linkTags
-      .filter((el) => hasRel(el, 'alternate') && attr(el, 'hreflang') !== undefined)
-      .map((el) => {
-        // An empty address would be read as the page itself.
-        const href = clean(attr(el, 'href'));
-        return { lang: clean(attr(el, 'hreflang')), url: (href && absoluteUrl(href, base)) || '' };
-      }),
+    hreflangs: [
+      ...linkTags
+        .filter((el) => hasRel(el, 'alternate') && attr(el, 'hreflang') !== undefined)
+        .map((el) => {
+          // An empty address would be read as the page itself.
+          const href = clean(attr(el, 'href'));
+          return { lang: clean(attr(el, 'hreflang')), url: (href && absoluteUrl(href, base)) || '' };
+        }),
+      ...headerHreflangs(result.headers.link ?? '', result.url),
+    ],
     headings,
     lang: clean(values(byTag('html'), 'lang')[0]) || undefined,
     viewport: meta('viewport')[0],

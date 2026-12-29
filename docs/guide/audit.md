@@ -10,7 +10,7 @@ description: Crawl a whole site or audit a few pages, compare two crawls and res
 | [`crawl`](../reference/commands.md#crawl) | Crawls a site and audits every page, plus broken links, redirects, orphans, exact and near duplicates, sitemap, robots.txt, hreflang, images, AI crawlers |
 | [`links`](../reference/commands.md#links) | Internal links to add, with their text: pages that mention the topic of another one without linking to it |
 | [`schema`](../reference/commands.md#schema) | JSON-LD to add to pages, built from their own content, with the list of what is missing |
-| [`diff`](../reference/commands.md#diff) | Compares two JSON reports: new and fixed problems, pages added or removed, changed titles, canonicals... |
+| [`diff`](../reference/commands.md#diff) | Compares two JSON reports: new and fixed problems, pages added or removed, changed titles, canonicals..., lost structured data, `hreflang` and Open Graph tags |
 | [`doctor:https`](../reference/commands.md#doctorhttps) | HTTP must redirect to a working HTTPS page of the same site |
 | [`doctor:www`](../reference/commands.md#doctorwww) | www and non-www must end on a single host (`--prefer www\|apex\|any`) |
 | [`rules`](../reference/commands.md#rules) | Lists every rule (`--json` for tools) |

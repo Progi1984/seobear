@@ -18,7 +18,7 @@ test('reads content added by JavaScript without leaking headers', async () => {
     const page = await renderer.load(server.url);
     expect(page.titles).toEqual(['Rendered']);
     expect(page.links[0].url).toBe(`${server.url}/next`);
-    expect(page.rawWordCount).toBe(0);
+    expect(page.server!.words).toBe(0);
     expect(auditPage(page, defaultConfig()).map((f) => f.rule)).toContain('js-content');
     expect(server.requests.every((r) => r.headers.authorization === 'Basic secret')).toBe(true);
     expect(other.requests.length).toBeGreaterThan(0);

@@ -13,6 +13,7 @@ import { SITE_RULES } from '../crawl/rules';
 import { CITABILITY_RULES } from '../page/citability';
 import { CONTENT_RULES } from '../page/content';
 import { PAGE_RULES, UNREACHABLE } from '../page/rules';
+import { SIGNAL_RULES } from './signals';
 import type { RuleMeta } from './types';
 
 export const ALL_RULES: RuleMeta[] = [
@@ -32,5 +33,6 @@ export const ALL_RULES: RuleMeta[] = [
   ...CONTENT_RULES,
   ...CITABILITY_RULES,
   ...CITABILITY_SCORE_RULES,
+  ...SIGNAL_RULES,
 ];
 export const RULE_IDS: ReadonlySet<string> = new Set(ALL_RULES.map((r) => r.id));

@@ -2,7 +2,7 @@ import type { Config, Thresholds } from '../core/config';
 import { toFindings } from '../core/report';
 import type { Finding, RuleMeta, RuleOutput } from '../core/types';
 import type { Page } from './parse';
-import { invalidValues, isArticle, isNews, missingProperties } from './schema';
+import { invalidValues, isArticle, isNews, missingProperties, retiredTypes, schemaTypes } from './schema';
 import { datesOf, hasAuthor, lastDated } from './trust';
 
 export interface PageRule extends RuleMeta {
@@ -115,6 +115,19 @@ export const PAGE_RULES: PageRule[] = [
       return problems.length ? `URL format: ${problems.join(', ')}` : undefined;
     },
   },
+  {
+    id: 'js-noindex', severity: 'error', category: 'indexing',
+    description: 'JavaScript must not be needed to remove noindex: Google may stop before running it (needs --render)',
+    check: (p) => (p.server?.noindex && !p.noindex ? 'The server sends noindex and JavaScript removes it' : undefined),
+  },
+  {
+    id: 'js-canonical', severity: 'warning', category: 'indexing',
+    description: 'JavaScript must not change the canonical URL (needs --render)',
+    check: (p) =>
+      p.server?.canonical && p.server.canonical !== p.canonical
+        ? `JavaScript changes the canonical URL from ${p.server.canonical} to ${p.canonical ?? 'nothing'}`
+        : undefined,
+  },
 
   // Content
   {
@@ -192,14 +205,27 @@ export const PAGE_RULES: PageRule[] = [
     id: 'js-content', severity: 'warning', category: 'content',
     description: 'The main content should not depend on JavaScript',
     check: (p) => {
-      if (p.rawWordCount !== undefined) {
-        return p.wordCount >= 50 && p.rawWordCount < p.wordCount / 2
-          ? `Only ${p.rawWordCount} of ${p.wordCount} words are in the HTML sent by the server`
+      if (p.server) {
+        return p.wordCount >= 50 && p.server.words < p.wordCount / 2
+          ? `Only ${p.server.words} of ${p.wordCount} words are in the HTML sent by the server`
           : undefined;
       }
       return p.wordCount < 20 && p.resources.some((r) => /\.m?js(\?|$)/.test(r))
         ? 'The page is almost empty without JavaScript, audit it with --render'
         : undefined;
+    },
+  },
+  {
+    id: 'js-metadata', severity: 'info', category: 'content',
+    description: 'The title and the structured data should be in the HTML sent by the server: most AI robots do not run JavaScript (needs --render)',
+    check: (p) => {
+      if (!p.server) return undefined;
+      const { title, schemaTypes: sent } = p.server;
+      const added = schemaTypes(p).filter((type) => !sent.includes(type));
+      return list('item(s) set by JavaScript', [
+        ...(p.titles[0] && p.titles[0] !== title ? [`title: ${title ? `"${title}"` : 'none'} -> "${p.titles[0]}"`] : []),
+        ...(added.length ? [`structured data: ${added.join(', ')}`] : []),
+      ]);
     },
   },
 
@@ -296,6 +322,14 @@ export const PAGE_RULES: PageRule[] = [
     id: 'jsonld-values', severity: 'warning', category: 'structured-data',
     description: 'Dates, URLs, prices and ratings of structured data must have a valid format',
     check: (p) => list('invalid value(s) in structured data', invalidValues(p.jsonLd.flatMap((j) => j.items))),
+  },
+  {
+    id: 'jsonld-retired', severity: 'info', category: 'structured-data',
+    description: 'Google no longer has a special display for some types: they do no harm, but do not expect a rich result',
+    check: (p) => {
+      const retired = retiredTypes(p);
+      return retired.length ? `No more rich result in Google for ${retired.join(', ')}` : undefined;
+    },
   },
   {
     id: 'jsonld-missing', severity: 'info', category: 'structured-data',

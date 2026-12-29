@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { UsageError } from '../utils/target';
+import type { Config } from './config';
+import { byImportance } from './report';
+import { lostSignals, SIGNAL_RULES } from './signals';
 import { SEVERITIES, type Finding, type Report } from './types';
 
 export interface Comparison {
@@ -71,7 +74,10 @@ export function readBaseline(file: string): Report {
     throw new UsageError(`${file} is the result of a comparison: use the JSON report of the audit or of the crawl`);
   }
   // Pages that the last run could not read keep their problems.
-  return restore(report, findingsIn(report.data?.notChecked));
+  const restored = restore(report, findingsIn(report.data?.notChecked));
+  // Lost tags are the result of a comparison, not a problem that the next run could find again.
+  const findings = restored.findings.filter((f) => f.rule !== SIGNAL_RULES[0].id);
+  return { ...restored, findings, summary: countBySeverity(findings) };
 }
 
 export const pageRows = (report: Report): PageRow[] =>
@@ -87,6 +93,16 @@ export const isComplete = (report: Report) => !readsList(report) && report.data?
 function originOf(report: Report): string | undefined {
   const url = typeof report.data?.origin === 'string' ? report.data.origin : report.target.split(', ', 1).join('');
   return /^https?:/i.test(url) && URL.canParse(url) ? new URL(url).origin : undefined;
+}
+
+/**
+ * Languages given by the sitemap can only be compared when both runs read it:
+ * `audit` does not, it may be down, and that of a preview often lists the pages of production.
+ */
+export function sameLanguages(before: Report, after: Report): boolean {
+  const isMissing = (from: Report, to: Report) =>
+    from.data?.sitemapLanguages === true && (readsList(to) || Boolean(to.data?.unreadSitemaps) || originOf(from) !== originOf(to));
+  return !isMissing(before, after) && !isMissing(after, before);
 }
 
 /** Leaves the hosts of both sites out of a text, so that a preview deployment can be compared with production. */
@@ -240,10 +256,20 @@ export function compareReports(before: Report, after: Report): Comparison {
   return result;
 }
 
+export const NOT_COMPARED = 'Pages with tags that cannot be compared';
+
 /** Keeps only what is new since the baseline. The rest stays in the data, so that the JSON report can be the next baseline. */
-export function applyBaseline(report: Report, baseline: Report): Report {
-  const { added, fixed, known, unchanged, hostOnly, notChecked } = compareReports(baseline, report);
+export function applyBaseline(report: Report, baseline: Report, config: Config): Report {
+  const { added: problems, fixed, known, unchanged, hostOnly, notChecked } = compareReports(baseline, report);
   const missing = missingParts(baseline, report);
+  const strip = originStripper(baseline, report);
+  const old = new Map(pageRows(baseline).map((page) => [strip(page.url), page]));
+  const pairs = pageRows(report).flatMap((page) => {
+    const previous = old.get(strip(page.url));
+    return previous ? [[previous, page] as const] : [];
+  });
+  const lost = lostSignals(pairs, sameLanguages(baseline, report), config);
+  const added = [...problems, ...lost.findings].sort(byImportance);
   return {
     ...report,
     findings: added,
@@ -254,6 +280,7 @@ export function applyBaseline(report: Report, baseline: Report): Report {
       'Fixed since baseline': fixed.length,
       'Already known': unchanged,
       ...(notChecked.length ? { 'Known, but not checked this time': notChecked.length } : {}),
+      ...(lost.notCompared ? { [NOT_COMPARED]: lost.notCompared } : {}),
       ...(hostOnly.length ? { 'Left out, only due to the other host': hostOnly.length } : {}),
     },
     data: { ...report.data, fixed, known: [...known, ...hostOnly], notChecked, ...(Object.keys(missing).length ? { missingParts: missing } : {}) },

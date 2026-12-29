@@ -12,10 +12,10 @@ These checks need no account.
 
 | Command | What it does |
 |---|---|
-| [`citability`](../reference/commands.md#citability) | How easy pages are to quote for AI assistants (`--site` for the whole site, `--min-score` for CI). Editorial hints: engines do not publish their criteria |
+| [`citability`](../reference/commands.md#citability) | How easy pages are to quote for AI assistants (`--site` for the whole site, `--min-score` for CI). Editorial hints: engines do not publish their criteria, and [Google says](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) that no special way of writing is needed for its own AI answers |
 | [`ai:access`](../reference/commands.md#aiaccess) | What AI robots really get, compared with a visitor: robots.txt, firewall, content |
 
-`crawl` also reports AI robots blocked by robots.txt, and the lack of author, date or publisher.
+`crawl` also reports AI robots blocked by robots.txt, and the lack of author, date or publisher. It mentions a missing `llms.txt` too: Google ignores this file, which mostly helps coding assistants to read a documentation.
 
 ### Citability
 
