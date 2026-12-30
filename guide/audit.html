@@ -1106,6 +1106,9 @@
 <ul>
 <li>The crawl starts from the links, then visits the sitemap URLs that no page links to.</li>
 <li>robots.txt and <code>Crawl-delay</code> are respected (user agent <code>seobear</code>), for pages, redirects and files, unless <code>--ignore-robots</code>. When robots.txt answers with a server error, the crawl stops: robots must then stay away.</li>
+<li>With <code>--sample</code>, a site that lists more pages than <code>--max-pages</code> in its sitemap is not read from its first links: some pages of each template are, always the same ones, so that two crawls can be compared. The template is guessed from the shape of the address: <code>/france/*/*</code> for the cities of a country. The depth of these pages is unknown.</li>
+<li><code>data.templates</code>, in the JSON report, lists the problems found on almost every page of a template: 5 pages at least, and 80% of those read. They are fixed once, in the template, and <code>plan</code> and <code>report</code> say so.</li>
+<li>The next pages of a list (<code>/page/2/</code>, <code>?page=2</code>) may share the title of the first one and stay out of the sitemap.</li>
 <li>With <code>--max-depth</code>, the pages of the sitemap are read but their links are not followed.</li>
 <li>Pages that answer 401, 403 or 429 only refuse robots: they are counted in the report, not reported as broken.</li>
 <li>External links and images, scripts and stylesheets are checked; disable with <code>--no-external</code> and <code>--no-resources</code>.</li>
