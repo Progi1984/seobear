@@ -5,6 +5,7 @@ import { forEachLimit, pacer } from './pool';
 import { bareHost } from '../utils/target';
 import { crawlDelay, isAllowed, parseRobots, type Robots } from './robots';
 import type { PageStore } from './store';
+import { sample } from './templates';
 import { readSitemaps, type SitemapResult } from './sitemap';
 
 export const ROBOTS_AGENT = 'seobear';
@@ -20,6 +21,8 @@ export interface CrawlOptions {
   ignoreRobots: boolean;
   checkExternal: boolean;
   checkResources: boolean;
+  /** When the sitemap lists more pages than `maxPages`, reads some of each template instead of the first ones found. */
+  sample?: boolean;
   /** Resources that are not requested, so that the crawl is not counted as a visit. */
   isTracker?: (url: string, page: string) => boolean;
   /** Links that are not checked, because following them records a visit or a click. */
@@ -85,6 +88,8 @@ export interface Site {
   notFoundStatus?: number;
   /** Part of the site was left out (page limit, depth, include, exclude): absence of a link or page proves nothing. */
   truncated: boolean;
+  /** Only some pages of each template were read. */
+  sampled?: boolean;
   /** Pages read by an earlier run that this one resumed, and the date of the oldest. */
   resumed?: { pages: number; since: string };
 }
@@ -271,7 +276,7 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
   };
 
   /** Breadth first, one level at a time, so that depth is the shortest click path. */
-  const explore = async (level: string[], startDepth: number | undefined) => {
+  const explore = async (level: string[], startDepth: number | undefined, followsLinks = true) => {
     for (let depth = startDepth; level.length; depth = depth === undefined ? undefined : depth + 1) {
       const found = new Set<string>();
       const visit = async (url: string) => {
@@ -293,6 +298,7 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
       };
       await forEachLimit(level.filter(isSaved), 1, visit);
       await forEachLimit(level.filter((url) => !isSaved(url)), options.concurrency, visit);
+      if (!followsLinks) return;
       // The depth of pages found in the sitemap is unknown: with a limit, their links are not followed.
       if (options.maxDepth !== undefined && (depth === undefined || depth >= options.maxDepth)) return;
       level = select(found);
@@ -300,6 +306,12 @@ export async function crawl(start: string, options: CrawlOptions, dependencies: 
   };
 
   record(start, first, 0);
+  // Links would lead to one part of the site: only the pages chosen are read, their links are not followed.
+  const listed = options.sample ? [...first.links.map((l) => l.url), ...site.sitemap.urls].filter((url) => !queued.has(url) && inScope(url) && isPermitted(url)) : [];
+  if (new Set(listed).size > budget) {
+    await explore(select(sample(listed, budget)), undefined, false);
+    site.truncated = site.sampled = true;
+  }
   if (options.maxDepth !== 0 && hasLinks(first)) await explore(select(first.links.map((l) => l.url)), 1);
   await explore(select(site.sitemap.urls), undefined);
 

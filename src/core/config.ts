@@ -32,6 +32,7 @@ export interface CrawlConfig {
   delay?: number;
   include?: string[];
   exclude?: string[];
+  sample?: boolean;
 }
 const CRAWL_NUMBERS = ['maxPages', 'maxDepth', 'concurrency', 'delay'];
 const CRAWL_LISTS = ['include', 'exclude'];
@@ -162,6 +163,8 @@ export function loadConfig(file: string | undefined, knownRules: ReadonlySet<str
         if (!Number.isInteger(value) || (value as number) < 0) return fail(`crawl.${key} must be a positive integer`);
       } else if (CRAWL_LISTS.includes(key)) {
         if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) return fail(`crawl.${key} must be a list of URL patterns`);
+      } else if (key === 'sample') {
+        if (typeof value !== 'boolean') return fail('crawl.sample must be true or false');
       } else {
         return fail(`unknown option "crawl.${key}"`);
       }

@@ -182,3 +182,31 @@ test('hostile files are read quickly', () => {
   for (const text of ['<loc>', '<!--', '<loc><![CDATA[', ']]> ']) parseSitemap(`<urlset>${text.repeat(200_000)}`);
   expect(Date.now() - start).toBeLessThan(atMost(1000));
 });
+
+test('--sample reads some pages of each template, always the same ones', async () => {
+  const cities = Array.from({ length: 60 }, (_, i) => `/france/region-${i % 12}/city-${i}`);
+  const posts = ['/blog/a', '/blog/b', '/blog/c'];
+  const listed = ['/about', ...posts, ...cities];
+  const site = (extra: string[] = []) => fakeSite((path) => (path === '/sitemap.xml' ? sitemap(...listed, ...extra)
+    : path === '/' ? links(...cities.slice(0, 30), '/contact') : [...listed, ...extra, '/contact'].includes(path) ? links('/hidden') : undefined));
+  const read = async (changes: Partial<CrawlOptions>, extra?: string[]) => {
+    const result = await site(extra).crawl(changes);
+    return { result, paths: [...result.pages.keys()].map((url) => new URL(url).pathname) };
+  };
+
+  const { result, paths } = await read({ maxPages: 12, sample: true });
+  expect(paths).toHaveLength(12);
+  expect(paths).toEqual(expect.arrayContaining(['/', '/about', '/contact', ...posts]));
+  expect(paths.filter((p) => p.startsWith('/france/'))).toHaveLength(6);
+  expect(result).toMatchObject({ sampled: true, truncated: true });
+  // The links of the sample are not followed.
+  expect(paths).not.toContain('/hidden');
+  const later = await read({ maxPages: 12, sample: true }, ['/france/region-1/new-city']);
+  expect(later.paths.filter((p) => paths.includes(p)).length).toBeGreaterThanOrEqual(11);
+
+  // Nothing changes without the option, or when every page can be read.
+  expect((await read({ maxPages: 12 })).paths).not.toContain('/blog/a');
+  const whole = await read({ maxPages: 100, sample: true });
+  expect(whole.result.sampled).toBeUndefined();
+  expect(whole.paths).toHaveLength(67);
+});

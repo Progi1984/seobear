@@ -4,6 +4,7 @@ import type { Report } from '../core/types';
 import { crawl, type CrawlDependencies, type CrawlOptions, type Site } from '../crawl/crawler';
 import { internalPageRank } from '../crawl/pagerank';
 import { auditSite, isRefused } from '../crawl/rules';
+import { templateProblems, templatesOf } from '../crawl/templates';
 import { auditPage, UNREACHABLE } from '../page/rules';
 import { pageSignals } from '../page/schema';
 import { siteDefect } from './doctorHttps';
@@ -26,6 +27,10 @@ export function siteReport(site: Site, target: string, config: Config): Report {
   ].filter((f) => !isIgnored(f, config));
   const errors = new Set(findings.filter((f) => f.severity === 'error').map((f) => f.url));
   const ranks = internalPageRank(site);
+  const live = pages.filter((p) => p.isHtml && p.status < 300).map((p) => p.url);
+  // The sitemap also tells the shape of the pages that were not read.
+  const own = site.sitemap.urls.filter((url) => url.startsWith(`${site.origin}/`));
+  const templates = templateProblems(findings, live, templatesOf([...live, ...own]));
   const health = healthScore(site, errors);
   const refused = pages.filter((p) => isRefused(p.status)).length;
 
@@ -37,19 +42,21 @@ export function siteReport(site: Site, target: string, config: Config): Report {
       stats: {
         'Health score': `${health}/100`,
         'URLs crawled': site.visits.size,
-        'HTML pages': pages.filter((p) => p.isHtml && p.status < 300).length,
+        'HTML pages': live.length,
         'External links checked': site.external.size,
         'Resources checked': site.resources.size,
         ...(site.trackers.size ? { 'Trackers, not requested': site.trackers.size } : {}),
         'Sitemap URLs': site.sitemap.urls.length,
         ...(refused ? { 'Pages that refuse robots, not audited': refused } : {}),
         ...(site.resumed ? { 'Pages from an earlier run': `${site.resumed.pages}, the oldest read on ${site.resumed.since.slice(0, 16).replace('T', ' ')} UTC` } : {}),
-        ...(site.truncated ? { Crawl: 'partial, orphan pages are not reported' } : {}),
+        ...(site.truncated ? { Crawl: `partial${site.sampled ? ', some pages of each template' : ''}, orphan pages are not reported` } : {}),
       },
       data: {
         healthScore: health,
         origin: site.origin,
         truncated: site.truncated,
+        ...(site.sampled ? { sampled: true } : {}),
+        ...(templates.length ? { templates } : {}),
         ...(site.sitemapLanguages ? { sitemapLanguages: true } : {}),
         ...(site.sitemap.unread.length ? { unreadSitemaps: site.sitemap.unread } : {}),
         pages: pages.map((p) => ({

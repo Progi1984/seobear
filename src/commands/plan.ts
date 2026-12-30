@@ -2,6 +2,7 @@ import { byPage, pageKey, type Row } from '../api/searchConsole';
 import { adviceFor } from '../core/advice';
 import { pageRows } from '../core/baseline';
 import type { Config } from '../core/config';
+import type { TemplateProblem } from '../crawl/templates';
 import { ALL_RULES } from '../core/registry';
 import { createReport, isIgnored } from '../core/report';
 import type { Finding, Report, Severity } from '../core/types';
@@ -28,6 +29,8 @@ export interface Action {
   effort: number;
   score: number;
   pages: string[];
+  /** Shapes of the addresses whose template has the problem. */
+  templates?: string[];
   /** Impressions of these pages in the period. */
   impressions: number;
   /** Estimated clicks to win, for ranking opportunities only. */
@@ -89,6 +92,7 @@ export function buildPlan({ crawl, traffic, vitals = [] }: PlanInput): Action[] 
     return HIDING_RULES.has(rule) ? Math.max(visibility, rank) : visibility;
   };
 
+  const templates = groupBy((crawl.data.templates ?? []) as TemplateProblem[], (t) => t.rule);
   const groups = groupBy([...crawl.findings, ...vitals], (finding) => finding.rule);
   const vitalRules = new Set(vitals.map((v) => v.rule));
 
@@ -104,6 +108,7 @@ export function buildPlan({ crawl, traffic, vitals = [] }: PlanInput): Action[] 
     return {
       action, rule, effort, severity: findings[0].severity,
       score: ((isHidden ? WEIGHT.error : WEIGHT[findings[0].severity]) * weight) / effort,
+      ...(templates.has(rule) ? { templates: templates.get(rule)!.map((t) => t.template) } : {}),
       pages: urls.sort((a, b) => weights.get(b)! - weights.get(a)!),
       impressions: urls.reduce((sum, u) => sum + (rows.get(pageKey(u))?.impressions ?? 0), 0),
     };
@@ -136,6 +141,8 @@ export function buildPlan({ crawl, traffic, vitals = [] }: PlanInput): Action[] 
     .sort((a, b) => b.score - a.score || a.effort - b.effort || a.rule.localeCompare(b.rule));
 }
 
+const someOf = (list: string[]) => list.slice(0, 3).join(', ') + (list.length > 3 ? '...' : '');
+
 function weightedBy({ crawl, traffic }: PlanInput): string {
   if (!traffic) return 'internal PageRank (use --gsc for real traffic)';
   if (!traffic.length) return 'internal PageRank, Search Console has no data';
@@ -166,7 +173,7 @@ export function planReport(input: PlanInput, limit: number, config: Config): Rep
     table: {
       columns: ['priority', 'action', 'effort', 'pages', 'impressions', 'possible clicks', 'start with'],
       rows: actions.slice(0, limit).map((a) => [
-        a.score, a.action, EFFORT[a.effort] ?? '-', a.pages.length, a.impressions, a.gain ? `+${a.gain}` : '', a.pages[0] ?? '-',
+        a.score, a.templates ? `${a.action} (template of ${someOf(a.templates)})` : a.action, EFFORT[a.effort] ?? '-', a.pages.length, a.impressions, a.gain ? `+${a.gain}` : '', a.pages[0] ?? '-',
       ]),
     },
     data: { actions, truncated: crawl.data?.truncated === true },
