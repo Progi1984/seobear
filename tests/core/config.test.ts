@@ -72,6 +72,7 @@ test('checks the type of every option', () => {
     [{ headers: 'x' }, 'headers must be an object'], [{ headers: { a: 1 } }, 'header "a" must be a string'], [{ blockTrackers: 'x' }, 'blockTrackers must be a list'],
     [{ crawl: 3 }, 'crawl must be an object'], [{ crawl: { maxPages: 1.5 } }, 'crawl.maxPages must be a positive integer'],
     [{ crawl: { include: '/blog' } }, 'crawl.include must be a list'], [{ crawl: { pages: 3 } }, 'unknown option "crawl.pages"'],
+    [{ crawl: { sample: 'yes' } }, 'crawl.sample must be true or false'],
   ];
   for (const [config, message] of mistakes) expect(() => load(config), JSON.stringify(config)).toThrow(message);
 });

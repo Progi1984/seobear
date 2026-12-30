@@ -60,6 +60,7 @@ export interface CrawlFlags {
   include?: string[];
   exclude?: string[];
   ignoreRobots?: boolean;
+  sample?: boolean;
   external: boolean;
   resources: boolean;
 }
@@ -72,6 +73,7 @@ export const withCrawlOptions = (command: Command) =>
     .option('--delay <ms>', 'pause between requests', nonNegativeInt)
     .option('--include <pattern>', 'only crawl matching URLs, * is a wildcard (repeatable)', collect)
     .option('--exclude <pattern>', 'skip matching URLs (repeatable)', collect)
+    .option('--sample', 'on a site larger than --max-pages, read some pages of each template of the sitemap')
     .option('--ignore-robots', 'crawl URLs blocked by robots.txt (your own site only)')
     .option('--no-external', 'do not check external links')
     .option('--no-resources', 'do not check images, scripts and stylesheets');
@@ -142,6 +144,7 @@ export function crawlOptions(flags: CrawlFlags & TrackerFlag, config: Config): C
     include: flags.include ?? crawl.include ?? defaults.include,
     exclude: flags.exclude ?? crawl.exclude ?? defaults.exclude,
     ignoreRobots: flags.ignoreRobots ?? false,
+    sample: flags.sample ?? crawl.sample ?? false,
     checkExternal: flags.external,
     checkResources: flags.resources,
     isTracker: trackerFilter(flags, config),

@@ -32,6 +32,9 @@ seobear crawl https://example.com --max-pages 2000 --exclude '*/search*'
 
 - The crawl starts from the links, then visits the sitemap URLs that no page links to.
 - robots.txt and `Crawl-delay` are respected (user agent `seobear`), for pages, redirects and files, unless `--ignore-robots`. When robots.txt answers with a server error, the crawl stops: robots must then stay away.
+- With `--sample`, a site that lists more pages than `--max-pages` in its sitemap is not read from its first links: some pages of each template are, always the same ones, so that two crawls can be compared. The template is guessed from the shape of the address: `/france/*/*` for the cities of a country. The depth of these pages is unknown.
+- `data.templates`, in the JSON report, lists the problems found on almost every page of a template: 5 pages at least, and 80% of those read. They are fixed once, in the template, and `plan` and `report` say so.
+- The next pages of a list (`/page/2/`, `?page=2`) may share the title of the first one and stay out of the sitemap.
 - With `--max-depth`, the pages of the sitemap are read but their links are not followed.
 - Pages that answer 401, 403 or 429 only refuse robots: they are counted in the report, not reported as broken.
 - External links and images, scripts and stylesheets are checked; disable with `--no-external` and `--no-resources`.

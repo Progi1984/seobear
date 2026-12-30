@@ -6,6 +6,7 @@ import { linksToAbout, publisherOf } from '../page/trust';
 import type { Checked, Site } from './crawler';
 import { nearDuplicates } from './similarity';
 import { isAllowed } from './robots';
+import { isNextPage } from './templates';
 import { groupBy } from '../utils/group';
 
 export interface SiteRule extends RuleMeta {
@@ -27,6 +28,9 @@ const isLive = (page: Page) => page.isHtml && page.status >= 200 && page.status 
 const htmlPages = (site: Site) => [...site.pages.values()].filter(isLive);
 const isCanonical = (page: Page) => !page.canonical || page.canonical === page.url;
 const indexablePages = (site: Site) => htmlPages(site).filter((p) => !p.noindex && isCanonical(p));
+
+/** Without the next pages of lists: they may share the title of the first one, and stay out of the sitemap. */
+const firstPages = (site: Site) => indexablePages(site).filter((p) => !isNextPage(p.url));
 
 /** Home page, if it was crawled. Sites by language have theirs in a folder. */
 const homePage = (site: Site): Page | undefined => {
@@ -145,12 +149,12 @@ export const SITE_RULES: SiteRule[] = [
   {
     id: 'duplicate-title', severity: 'warning', category: 'content',
     description: 'Every indexable page needs its own title',
-    check: (site) => duplicates(indexablePages(site), 'title', (p) => p.titles[0]),
+    check: (site) => duplicates(firstPages(site), 'title', (p) => p.titles[0]),
   },
   {
     id: 'duplicate-description', severity: 'info', category: 'content',
     description: 'Every indexable page needs its own meta description',
-    check: (site) => duplicates(indexablePages(site), 'meta description', (p) => p.descriptions[0]),
+    check: (site) => duplicates(firstPages(site), 'meta description', (p) => p.descriptions[0]),
   },
   {
     id: 'duplicate-content', severity: 'warning', category: 'content',
@@ -260,7 +264,7 @@ export const SITE_RULES: SiteRule[] = [
       if (!sitemap.files.length) return undefined;
       const listed = new Set(sitemap.urls);
       // js-noindex already tells that Google may not index a page.
-      const missing = indexablePages({ sitemap, ...site }).filter((p) => !listed.has(p.url) && !p.server?.noindex).map((p) => p.url);
+      const missing = firstPages({ sitemap, ...site }).filter((p) => !listed.has(p.url) && !p.server?.noindex).map((p) => p.url);
       return missing.length
         ? { url: sitemap.files[0], message: `${missing.length} indexable page(s) missing from the sitemap`, details: missing }
         : undefined;

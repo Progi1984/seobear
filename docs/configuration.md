@@ -24,7 +24,7 @@ description: Change the severity of rules, thresholds, exceptions, headers and c
 | `thresholds` | Limits used by the rules |
 | `ignore` | Problems to leave out, by `rule`, by `url`, or both. `*` is a wildcard |
 | `headers` | Headers sent to the audited host |
-| `crawl` | `maxPages`, `maxDepth`, `concurrency`, `delay`, `include`, `exclude` |
+| `crawl` | `maxPages`, `maxDepth`, `concurrency`, `delay`, `include`, `exclude`, `sample` |
 | `blockTrackers` | Other statistics tools to block, see [Your statistics stay clean](guide/statistics.md) |
 
 Options of the command line come before this file.
