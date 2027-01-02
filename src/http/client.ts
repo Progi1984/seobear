@@ -200,8 +200,8 @@ export class HttpClient {
       try {
         const result = await this.sendOnce(url, request, cookies);
         if (attempt >= retries || !RETRY_STATUSES.has(result.response.status)) return result;
-        const retryAfter = Number(result.response.headers.get('retry-after')) * 1000;
-        await sleep(Math.min(retryAfter || retryDelayMs * 2 ** attempt, MAX_RETRY_WAIT_MS), undefined, { signal: request.signal });
+        const retryAfter = retryAfterMs(result.response.headers.get('retry-after'));
+        await sleep(Math.min(retryAfter ?? retryDelayMs * 2 ** attempt, MAX_RETRY_WAIT_MS), undefined, { signal: request.signal });
       } catch (error) {
         if (request.signal?.aborted) throw error;
         const failure = toHttpError(error, url, this.options.timeoutMs);
@@ -217,7 +217,7 @@ export class HttpClient {
     const maxBytes = request.maxBytes ?? this.options.maxBytes;
     // Credentials must not leak to third parties through links or redirects.
     const custom = headersFor(new URL(url)) ? headers : {};
-    const sent: Record<string, string> = { 'user-agent': userAgent, accept: request.accept ?? '*/*', ...publicHeaders, ...custom, ...request.headers };
+    const sent = mergeHeaders({ 'user-agent': userAgent, accept: request.accept ?? '*/*' }, publicHeaders, custom, request.headers);
     if (cookies) sent.cookie = sent.cookie ? `${sent.cookie}; ${cookies}` : cookies;
     const timeout = AbortSignal.timeout(timeoutMs);
     const response = await fetchImpl(url, {
@@ -254,6 +254,65 @@ function scopeHeaders(request: RequestOptions, requestedUrl: string, url: string
   if (!request.headers || new URL(url).origin === new URL(requestedUrl).origin) return request;
   const headers = Object.entries(request.headers).filter(([name]) => PORTABLE_HEADERS.has(name.toLowerCase()));
   return { ...request, headers: Object.fromEntries(headers) };
+}
+
+/** Merges header maps with lowercase names so mixed-case keys override rather than duplicate. */
+function mergeHeaders(...groups: (Record<string, string> | undefined)[]): Record<string, string> {
+  const merged: Record<string, string> = {};
+  for (const group of groups) {
+    if (!group) continue;
+    for (const [name, value] of Object.entries(group)) merged[name.toLowerCase()] = value;
+  }
+  return merged;
+}
+
+const HTTP_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const IMF_DATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
+const RFC850_DATE = /^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
+const ASCTIME_DATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( \d|\d{2}) (\d{2}):(\d{2}):(\d{2}) (\d{4})$/;
+
+/** Parses an RFC 9110 §5.6.7 HTTP-date (IMF-fixdate, rfc850-date, or asctime-date) in UTC ms. */
+function parseHttpDate(value: string, now: number): number | undefined {
+  let parts: [number, string, number, number, number, number] | undefined;
+  let match = IMF_DATE.exec(value);
+  if (match) {
+    parts = [Number(match[3]), match[2] ?? '', Number(match[1]), Number(match[4]), Number(match[5]), Number(match[6])];
+  } else if ((match = RFC850_DATE.exec(value))) {
+    const currentYear = new Date(now).getUTCFullYear();
+    let year = Math.floor(currentYear / 100) * 100 + Number(match[3]);
+    if (year - currentYear > 50) year -= 100;
+    else if (currentYear - year >= 50) year += 100;
+    parts = [year, match[2] ?? '', Number(match[1]), Number(match[4]), Number(match[5]), Number(match[6])];
+  } else if ((match = ASCTIME_DATE.exec(value))) {
+    parts = [Number(match[6]), match[1] ?? '', Number(match[2]), Number(match[3]), Number(match[4]), Number(match[5])];
+  }
+  if (!parts) return undefined;
+  const [year, monthName, day, hour, minute, second] = parts;
+  const month = HTTP_MONTHS.indexOf(monthName);
+  if (month < 0) return undefined;
+  const ms = Date.UTC(year, month, day, hour, minute, second);
+  const date = new Date(ms);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month ||
+    date.getUTCDate() !== day ||
+    date.getUTCHours() !== hour ||
+    date.getUTCMinutes() !== minute ||
+    date.getUTCSeconds() !== second
+  ) {
+    return undefined;
+  }
+  return ms;
+}
+
+/** Parses an RFC 9110 Retry-After value (non-negative seconds or HTTP-date) in milliseconds. */
+function retryAfterMs(header: string | null): number | undefined {
+  const value = header?.trim();
+  if (!value) return undefined;
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const now = Date.now();
+  const at = parseHttpDate(value, now);
+  return at !== undefined ? Math.max(0, at - now) : undefined;
 }
 
 function toHttpError(error: unknown, url: string, timeoutMs: number): HttpError {
